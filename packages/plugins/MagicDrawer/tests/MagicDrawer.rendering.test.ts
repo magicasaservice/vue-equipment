@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, onTestFinished } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { page } from 'vitest/browser'
 import { defineComponent, nextTick } from 'vue'
@@ -194,6 +194,22 @@ describe('MagicDrawer - Rendering', () => {
           .querySelector('.magic-drawer-content')!
           .getAttribute('data-dragging')
       ).toBe('false')
+    })
+
+    it('a consumer’s padding wins over the position default', async () => {
+      // Prepended so the drawer’s own styles come later, as when they load in a separate chunk
+      const style = document.createElement('style')
+      style.textContent = `[data-id='${DrawerId.RenderPaddingOverride}'][data-position='bottom'] { --magic-drawer-padding: 8px; }`
+      document.head.prepend(style)
+      onTestFinished(() => style.remove())
+
+      const screen = render(createDrawer(DrawerId.RenderPaddingOverride))
+      await open(screen)
+      expect(
+        getComputedStyle(
+          document.querySelector(`[data-test-id='${TestId.DrawerContent}']`)!
+        ).padding
+      ).toBe('8px')
     })
   })
 

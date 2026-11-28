@@ -15,6 +15,7 @@ export enum DrawerId {
   RenderBackdrop = 'render-backdrop',
   RenderDisabled = 'render-disabled',
   RenderDragging = 'render-dragging',
+  RenderPaddingOverride = 'render-padding-override',
   // interactions
   Interact = 'interact',
   InteractToggle = 'interact-toggle',

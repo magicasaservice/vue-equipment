@@ -289,7 +289,7 @@ onUnmounted(() => {
   border: none;
 }
 
-.magic-drawer-content[data-position='bottom'] {
+.magic-drawer-content:where([data-position='bottom']) {
   --magic-drawer-drag-overshoot-y: var(--magic-drawer-drag-overshoot);
   --magic-drawer-padding: 0 0 var(--magic-drawer-drag-overshoot-y) 0;
 
@@ -300,7 +300,7 @@ onUnmounted(() => {
   }
 }
 
-.magic-drawer-content[data-position='top'] {
+.magic-drawer-content:where([data-position='top']) {
   --magic-drawer-enter-animation: slide-ttb-in 300ms ease;
   --magic-drawer-leave-animation: slide-ttb-out 300ms ease;
   --magic-drawer-align-items: flex-start;
@@ -316,7 +316,7 @@ onUnmounted(() => {
   }
 }
 
-.magic-drawer-content[data-position='right'] {
+.magic-drawer-content:where([data-position='right']) {
   --magic-drawer-enter-animation: slide-rtl-in 300ms ease;
   --magic-drawer-leave-animation: slide-rtl-out 300ms ease;
   --magic-drawer-align-items: center;
@@ -331,7 +331,7 @@ onUnmounted(() => {
   }
 }
 
-.magic-drawer-content[data-position='left'] {
+.magic-drawer-content:where([data-position='left']) {
   --magic-drawer-enter-animation: slide-ltr-in 300ms ease;
   --magic-drawer-leave-animation: slide-ltr-out 300ms ease;
   --magic-drawer-align-items: center;
