@@ -443,6 +443,9 @@ rows:
       - label: --magic-drawer-drag-overshoot
       - label: 4rem
   - items:
+      - label: --magic-drawer-padding
+      - label: 0 0 var(--magic-drawer-drag-overshoot) 0
+  - items:
       - label: --magic-drawer-cursor
       - label: grab
   - items:
