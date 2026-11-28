@@ -220,6 +220,7 @@ rows:
       - label: 16 / 9
   - items:
       - label: --magic-player-provider-background
+        description: Fills a video player until the first frame has loaded, then switches to `transparent`.
       - label: '#000'
 ---
 ::
