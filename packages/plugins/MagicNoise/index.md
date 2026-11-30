@@ -118,7 +118,7 @@ rows:
       - label: '12'
   - items:
       - label: color
-        description: The foreground color of the noise. The background color can be changes with a [CSS variable](#css-variables).
+        description: The foreground color of the noise. The background color can be changed with a [CSS variable](#css-variables).
       - label: string
       - label: white
   - items:
@@ -127,10 +127,10 @@ rows:
       - label: boolean
       - label: 'false'
   - items:
-      - label: alpha
+      - label: colorSpace
         description: Sets the [color space](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/getContext#colorspace) of the noise.
       - label: string
-        description: "'srgb' | 'muldisplay-p3tiple'"
+        description: "'srgb' | 'display-p3'"
       - label: srgb
 ---
 ::
