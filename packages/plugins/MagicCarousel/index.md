@@ -138,7 +138,7 @@ rows:
       - label: '8'
   - items:
       - label: animation.snap.duration
-        description: The duration in ms when snapping programmatically, through a trigger or the composable.
+        description: The duration in ms when snapping programmatically, through a trigger or the composable. With `0` the carousel arrives on the next frame, without a transition.
       - label: number
       - label: '300'
   - items:

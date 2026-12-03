@@ -71,6 +71,29 @@ describe('MagicCarousel - API', () => {
         expect(track.scrollLeft).toBeGreaterThan(150)
       })
     })
+
+    it('arrives when the snap duration is 0', async () => {
+      render(
+        createCarousel(CarouselId.ApiSnapToAtOnce, {
+          animation: { snap: { duration: 0 } },
+        })
+      )
+
+      const track = getTrack()
+
+      await vi.waitFor(() => {
+        expect(track.scrollWidth).toBeGreaterThan(track.clientWidth)
+      })
+
+      await page.getByTestId(TestId.SnapTo).click()
+
+      await vi.waitFor(() => {
+        expect(track.scrollLeft).toBeGreaterThan(150)
+        expect(page.getByTestId(TestId.ActiveIndex).element().textContent).toBe(
+          '2'
+        )
+      })
+    })
   })
 
   describe('next and previous', () => {

@@ -94,4 +94,22 @@ describe('interpolate', () => {
     tick(1016)
     expect(rafCallbacks.size).toBe(0)
   })
+
+  it('lands on the to value on the first frame when duration is 0', () => {
+    const callback = vi.fn()
+    interpolate({ from: 0, to: 100, duration: 0, callback })
+    tick(16)
+    expect(callback).toHaveBeenCalledTimes(1)
+    expect(callback).toHaveBeenCalledWith(100)
+    expect(rafCallbacks.size).toBe(0)
+  })
+
+  it('lands on the to value on the first frame when duration is negative', () => {
+    const callback = vi.fn()
+    interpolate({ from: 20, to: 80, duration: -50, callback })
+    tick(16)
+    expect(callback).toHaveBeenCalledTimes(1)
+    expect(callback).toHaveBeenCalledWith(80)
+    expect(rafCallbacks.size).toBe(0)
+  })
 })

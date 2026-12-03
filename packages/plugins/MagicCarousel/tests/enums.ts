@@ -2,6 +2,7 @@ export enum CarouselId {
   ApiShape = 'api-shape',
   ApiSlideCount = 'api-slide-count',
   ApiSnapTo = 'api-snap-to',
+  ApiSnapToAtOnce = 'api-snap-to-at-once',
   ApiNext = 'api-next',
   ApiPrevious = 'api-previous',
   OptDefaults = 'opt-defaults',

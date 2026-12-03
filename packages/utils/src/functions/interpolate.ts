@@ -25,7 +25,10 @@ export function interpolate(args: InterpolateArgs) {
       startTime = timestamp
     }
 
-    const progress = Math.min(1, (timestamp - startTime) / duration)
+    // Without a duration there is nothing to divide by: the value lands on
+    // the first frame.
+    const progress =
+      duration > 0 ? Math.min(1, (timestamp - startTime) / duration) : 1
     const easedProgress = easing(progress)
     const value = from + (to - from) * easedProgress
 
