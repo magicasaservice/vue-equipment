@@ -24,7 +24,10 @@ MagicMenu is a flexible collection of components intended to build various types
 </template>
 
 <script setup>
-const { selectView } = useMagicMenu('your-menu-id')
+const { selectView } = useMagicMenu({
+  instanceId: 'your-menu-id',
+  viewId: 'your-view-id',
+})
 </script>
 ```
 
@@ -70,7 +73,10 @@ In order to interact with the menu from anywhere within your app, we provide a `
 ```js
 import { useMagicMenu } from '@maas/vue-equipment/plugins/MagicMenu'
 
-const { selectView } = useMagicMenu('your-menu-id')
+const { selectView } = useMagicMenu({
+  instanceId: 'your-menu-id',
+  viewId: 'your-view-id',
+})
 
 function handleClick() {
   selectView('your-view-id')
