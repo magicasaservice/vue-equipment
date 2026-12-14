@@ -10,7 +10,7 @@ MagicMenu is a flexible collection of components intended to build various types
 ```vue
 <template>
   <magic-menu-provider id="your-menu-id">
-    <magic-menu-view>
+    <magic-menu-view id="your-view-id">
       <magic-menu-trigger>
         <!-- your content -->
       </magic-menu-trigger>
@@ -83,7 +83,7 @@ function handleClick() {
 }
 ```
 
-`unselectView` closes a view the same way. Once the last open view is closed, the menu no longer prevents the default action of Tab, Enter, Escape and the arrow keys.
+`unselectView` closes a view the same way.
 
 ::tip
 If you have installed the component as a Nuxt module, the composable will be auto-imported and is automatically available in your Nuxt app.
