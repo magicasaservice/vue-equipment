@@ -206,26 +206,7 @@ describe('MagicMenu - Keyboard Navigation', () => {
       await screen.getByTestId(TestId.Trigger).click()
       await nextTick()
 
-      let defaultPrevented = false
-      const handler = (e: KeyboardEvent) => {
-        if (e.key === 'Tab') {
-          defaultPrevented = e.defaultPrevented
-        }
-      }
-      window.addEventListener('keydown', handler)
-
-      window.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: 'Tab',
-          bubbles: true,
-          cancelable: true,
-        })
-      )
-      await nextTick()
-
-      window.removeEventListener('keydown', handler)
-
-      expect(defaultPrevented).toBe(true)
+      expect(tabPrevented()).toBe(true)
     })
 
     it('Tab is released once unselectView closes the menu', async () => {
@@ -271,26 +252,7 @@ describe('MagicMenu - Keyboard Navigation', () => {
       await api!.unselectView(ViewId.V0)
       await nextTick()
 
-      let defaultPrevented = true
-      const handler = (e: KeyboardEvent) => {
-        if (e.key === 'Tab') {
-          defaultPrevented = e.defaultPrevented
-        }
-      }
-      window.addEventListener('keydown', handler)
-
-      window.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: 'Tab',
-          bubbles: true,
-          cancelable: true,
-        })
-      )
-      await nextTick()
-
-      window.removeEventListener('keydown', handler)
-
-      expect(defaultPrevented).toBe(false)
+      expect(tabPrevented()).toBe(false)
     })
 
     it('Tab is released once the open view is removed', async () => {
@@ -331,26 +293,52 @@ describe('MagicMenu - Keyboard Navigation', () => {
       await nextTick()
       expect(document.querySelector('.magic-menu-view')).toBeNull()
 
-      let defaultPrevented = true
-      const handler = (e: KeyboardEvent) => {
-        if (e.key === 'Tab') {
-          defaultPrevented = e.defaultPrevented
-        }
-      }
-      window.addEventListener('keydown', handler)
+      expect(tabPrevented()).toBe(false)
+    })
 
-      window.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: 'Tab',
-          bubbles: true,
-          cancelable: true,
-        })
-      )
+    it('Tab is released once the pointer leaves a navigation menu', async () => {
+      const wrapper = defineComponent({
+        components: {
+          MagicMenuProvider,
+          MagicMenuTrigger,
+          MagicMenuView,
+          MagicMenuContent,
+          MagicMenuItem,
+        },
+        template: `
+          <MagicMenuProvider id="${MenuId.KbTabPointerLeave}" :options="{ mode: 'navigation' }">
+            <MagicMenuView id="${ViewId.V0}" style="position: absolute; top: 0; left: 0;">
+              <MagicMenuTrigger>
+                <div data-test-id="${TestId.Trigger}" style="width: 100px; height: 40px;">Open</div>
+              </MagicMenuTrigger>
+              <MagicMenuContent :teleport="{ disabled: true }">
+                <MagicMenuItem id="${ItemId.KbItem1}">
+                  <div data-test-id="${TestId.Item1}">Item 1</div>
+                </MagicMenuItem>
+              </MagicMenuContent>
+            </MagicMenuView>
+          </MagicMenuProvider>
+          <div data-test-id="${TestId.Outside}" style="position: absolute; top: 500px; left: 250px; width: 50px; height: 50px;" />
+        `,
+      })
+
+      const screen = render(wrapper, gc)
       await nextTick()
 
-      window.removeEventListener('keydown', handler)
+      await screen.getByTestId(TestId.Trigger).hover()
+      await nextTick()
+      expect(document.querySelector('.magic-menu-content')).not.toBeNull()
 
-      expect(defaultPrevented).toBe(false)
+      // The view only tracks the pointer once it is open
+      await screen
+        .getByTestId(TestId.Trigger)
+        .hover({ position: { x: 20, y: 20 } })
+      await nextTick()
+
+      await screen.getByTestId(TestId.Outside).hover()
+      await new Promise((r) => setTimeout(r, 300))
+
+      expect(tabPrevented()).toBe(false)
     })
   })
 
@@ -540,6 +528,17 @@ async function frame() {
 
 function press(key: string) {
   window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+}
+
+function tabPrevented() {
+  const event = new KeyboardEvent('keydown', {
+    key: 'Tab',
+    bubbles: true,
+    cancelable: true,
+  })
+  window.dispatchEvent(event)
+
+  return event.defaultPrevented
 }
 
 function item(id: ItemId) {

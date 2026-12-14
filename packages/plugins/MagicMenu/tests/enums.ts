@@ -31,6 +31,7 @@ export enum MenuId {
   KbTab = 'kb-tab',
   KbTabReleased = 'kb-tab-released',
   KbTabRemoved = 'kb-tab-removed',
+  KbTabPointerLeave = 'kb-tab-pointer-leave',
   KbArrowDown = 'kb-arrow-down',
   KbArrowDownTwice = 'kb-arrow-down-twice',
   KbArrowUp = 'kb-arrow-up',
@@ -113,4 +114,5 @@ export enum TestId {
   Item2 = 'item-2',
   Item3 = 'item-3',
   SubItem = 'sub-item',
+  Outside = 'outside',
 }
