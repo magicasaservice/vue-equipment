@@ -54,7 +54,6 @@ export function useMenuTrigger(args: UseMenuTriggerArgs) {
         break
       }
       default:
-        state.active = false
         unselectView(viewId)
     }
   }
@@ -107,7 +106,6 @@ export function useMenuTrigger(args: UseMenuTriggerArgs) {
     ) {
       switch (true) {
         case state.active && !itemId && view?.active: {
-          state.active = false
           unselectView(viewId)
           break
         }
