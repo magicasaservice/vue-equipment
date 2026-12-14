@@ -77,6 +77,8 @@ function handleClick() {
 }
 ```
 
+`unselectView` closes a view the same way. Once the last open view is closed, the menu no longer prevents the default action of Tab, Enter, Escape and the arrow keys.
+
 ::tip
 If you have installed the component as a Nuxt module, the composable will be auto-imported and is automatically available in your Nuxt app.
 ::

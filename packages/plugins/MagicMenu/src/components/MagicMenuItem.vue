@@ -135,7 +135,6 @@ function onClick(event: MouseEvent) {
   }
 
   if (!nestedView.value) {
-    state.active = false
     unselectAllViews()
   }
 }

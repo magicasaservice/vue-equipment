@@ -242,8 +242,6 @@ export function useMenuKeyListener(instanceId: MaybeRef<string>) {
       logWarning(String(e))
     }
 
-    state.active = false
-    state.input.view = ''
     unselectAllViews()
   }
 

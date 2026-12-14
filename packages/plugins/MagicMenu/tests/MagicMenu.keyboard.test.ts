@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { defineComponent, nextTick } from 'vue'
+import { defineComponent, nextTick, ref } from 'vue'
 import MagicMenuProvider from '../src/components/MagicMenuProvider.vue'
 import MagicMenuTrigger from '../src/components/MagicMenuTrigger.vue'
 import MagicMenuView from '../src/components/MagicMenuView.vue'
@@ -227,6 +227,131 @@ describe('MagicMenu - Keyboard Navigation', () => {
 
       expect(defaultPrevented).toBe(true)
     })
+
+    it('Tab is released once unselectView closes the menu', async () => {
+      let api: ReturnType<typeof useMagicMenu> | undefined
+      const wrapper = defineComponent({
+        components: {
+          MagicMenuProvider,
+          MagicMenuTrigger,
+          MagicMenuView,
+          MagicMenuContent,
+          MagicMenuItem,
+        },
+        setup() {
+          api = useMagicMenu({
+            instanceId: MenuId.KbTabReleased,
+            viewId: ViewId.V0,
+          })
+          return {}
+        },
+        template: `
+          <MagicMenuProvider id="${MenuId.KbTabReleased}" :options="{ mode: 'dropdown' }">
+            <MagicMenuView id="${ViewId.V0}">
+              <MagicMenuTrigger>
+                <button data-test-id="${TestId.Trigger}">Open</button>
+              </MagicMenuTrigger>
+              <MagicMenuContent :teleport="{ disabled: true }">
+                <MagicMenuItem id="${ItemId.KbItem1}">
+                  <div data-test-id="${TestId.Item1}">Item 1</div>
+                </MagicMenuItem>
+              </MagicMenuContent>
+            </MagicMenuView>
+          </MagicMenuProvider>
+        `,
+      })
+
+      const screen = render(wrapper, gc)
+      await nextTick()
+
+      await screen.getByTestId(TestId.Trigger).click()
+      await nextTick()
+      expect(document.querySelector('.magic-menu-content')).not.toBeNull()
+
+      await api!.unselectView(ViewId.V0)
+      await nextTick()
+
+      let defaultPrevented = true
+      const handler = (e: KeyboardEvent) => {
+        if (e.key === 'Tab') {
+          defaultPrevented = e.defaultPrevented
+        }
+      }
+      window.addEventListener('keydown', handler)
+
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Tab',
+          bubbles: true,
+          cancelable: true,
+        })
+      )
+      await nextTick()
+
+      window.removeEventListener('keydown', handler)
+
+      expect(defaultPrevented).toBe(false)
+    })
+
+    it('Tab is released once the open view is removed', async () => {
+      const wrapper = defineComponent({
+        components: {
+          MagicMenuProvider,
+          MagicMenuTrigger,
+          MagicMenuView,
+          MagicMenuContent,
+          MagicMenuItem,
+        },
+        setup() {
+          const show = ref(true)
+          return { show }
+        },
+        template: `
+          <MagicMenuProvider id="${MenuId.KbTabRemoved}" :options="{ mode: 'dropdown' }">
+            <button data-test-id="${TestId.Toggle}" @click="show = !show">Toggle</button>
+            <MagicMenuView v-if="show" id="${ViewId.V0}">
+              <MagicMenuTrigger>
+                <button data-test-id="${TestId.Trigger}">Open</button>
+              </MagicMenuTrigger>
+              <MagicMenuContent :teleport="{ disabled: true }">
+                <MagicMenuItem id="${ItemId.KbItem1}">
+                  <div data-test-id="${TestId.Item1}">Item 1</div>
+                </MagicMenuItem>
+              </MagicMenuContent>
+            </MagicMenuView>
+          </MagicMenuProvider>
+        `,
+      })
+
+      const screen = render(wrapper, gc)
+      await open(screen)
+      expect(document.querySelector('.magic-menu-content')).not.toBeNull()
+
+      await screen.getByTestId(TestId.Toggle).click()
+      await nextTick()
+      expect(document.querySelector('.magic-menu-view')).toBeNull()
+
+      let defaultPrevented = true
+      const handler = (e: KeyboardEvent) => {
+        if (e.key === 'Tab') {
+          defaultPrevented = e.defaultPrevented
+        }
+      }
+      window.addEventListener('keydown', handler)
+
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Tab',
+          bubbles: true,
+          cancelable: true,
+        })
+      )
+      await nextTick()
+
+      window.removeEventListener('keydown', handler)
+
+      expect(defaultPrevented).toBe(false)
+    })
   })
 
   describe('arrow navigation', () => {
@@ -263,6 +388,59 @@ describe('MagicMenu - Keyboard Navigation', () => {
 
       expect(item(ItemId.KbItem1)?.getAttribute('data-active')).toBe('true')
       expect(item(ItemId.KbItem2)?.getAttribute('data-active')).toBe('false')
+    })
+
+    it('ArrowDown selects in a view that opens on a delay while another closes', async () => {
+      const wrapper = defineComponent({
+        components: {
+          MagicMenuProvider,
+          MagicMenuTrigger,
+          MagicMenuView,
+          MagicMenuContent,
+          MagicMenuItem,
+        },
+        template: `
+          <MagicMenuProvider id="${MenuId.KbArrowDelayed}" :options="{ mode: 'navigation', delay: { mouseenter: 250 } }">
+            <MagicMenuView id="${ViewId.V0}" style="position: absolute; top: 0; left: 0;">
+              <MagicMenuTrigger>
+                <div data-test-id="${TestId.Trigger1}" style="width: 100px; height: 40px;">One</div>
+              </MagicMenuTrigger>
+              <MagicMenuContent :teleport="{ disabled: true }">
+                <MagicMenuItem><div>Item</div></MagicMenuItem>
+              </MagicMenuContent>
+            </MagicMenuView>
+            <MagicMenuView id="${ViewId.V1}" style="position: absolute; top: 0; left: 400px;">
+              <MagicMenuTrigger>
+                <div data-test-id="${TestId.Trigger2}" style="width: 100px; height: 40px;">Two</div>
+              </MagicMenuTrigger>
+              <MagicMenuContent :teleport="{ disabled: true }">
+                <MagicMenuItem id="${ItemId.KbItem1}"><div>Item 1</div></MagicMenuItem>
+              </MagicMenuContent>
+            </MagicMenuView>
+          </MagicMenuProvider>
+        `,
+      })
+
+      const screen = render(wrapper, gc)
+      await nextTick()
+
+      await screen.getByTestId(TestId.Trigger1).hover()
+      await new Promise((r) => setTimeout(r, 400))
+
+      // The first view only tracks the pointer once it is open
+      await screen
+        .getByTestId(TestId.Trigger1)
+        .hover({ position: { x: 20, y: 20 } })
+      await nextTick()
+
+      // Its mouseleave delay ends before the mouseenter delay of the second
+      await screen.getByTestId(TestId.Trigger2).hover()
+      await new Promise((r) => setTimeout(r, 400))
+
+      press('ArrowDown')
+      await nextTick()
+
+      expect(item(ItemId.KbItem1)?.getAttribute('data-active')).toBe('true')
     })
   })
 

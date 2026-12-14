@@ -92,9 +92,6 @@ const { unselectAllViews } = useMenuView(id)
 onClickOutside(
   elRef,
   () => {
-    if (state) {
-      state.active = false
-    }
     unselectAllViews()
   },
   {

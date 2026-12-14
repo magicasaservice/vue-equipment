@@ -57,6 +57,7 @@ export function useMenuView(instanceId: MaybeRef<string>) {
       channels: [],
       placement,
       state: {
+        selecting: false,
         selectAbortController: new AbortController(),
         unselectAbortController: new AbortController(),
       },
@@ -96,11 +97,25 @@ export function useMenuView(instanceId: MaybeRef<string>) {
     return view
   }
 
+  // A view that is waiting on its delay counts as open
+  function hasOpenView(): boolean {
+    return state.views.some((view) => view.active || view.state.selecting)
+  }
+
+  function deactivate(): void {
+    state.active = false
+    state.input.view = ''
+  }
+
   function deleteView(id: string): void {
     const index = state.views.findIndex((view) => view.id === id)
     if (index !== -1) {
       state.views.splice(index, 1)
       viewMap.delete(id)
+
+      if (!hasOpenView()) {
+        deactivate()
+      }
     }
   }
 
@@ -179,6 +194,7 @@ export function useMenuView(instanceId: MaybeRef<string>) {
 
     try {
       if (delayMs > 0) {
+        view.state.selecting = true
         await delay(delayMs, abortController.signal)
       }
       view.active = true
@@ -186,6 +202,11 @@ export function useMenuView(instanceId: MaybeRef<string>) {
     } catch (error) {
       if (isAbortError(error) && state.options.debug) {
         logWarning('selectView() was interrupted by a call to unselectView()')
+      }
+    } finally {
+      // A newer call owns the flag once it has replaced the controller
+      if (view.state.selectAbortController === abortController) {
+        view.state.selecting = false
       }
     }
   }
@@ -199,6 +220,7 @@ export function useMenuView(instanceId: MaybeRef<string>) {
     if (view.state.selectAbortController) {
       view.state.selectAbortController.abort()
     }
+    view.state.selecting = false
 
     const abortController = new AbortController()
     view.state.unselectAbortController = abortController
@@ -208,6 +230,10 @@ export function useMenuView(instanceId: MaybeRef<string>) {
         await delay(delayMs, abortController.signal)
       }
       view.active = false
+
+      if (!hasOpenView()) {
+        deactivate()
+      }
     } catch (error) {
       if (isAbortError(error) && state.options.debug) {
         logWarning('unselectView() was interrupted by a call to selectView()')
@@ -233,6 +259,7 @@ export function useMenuView(instanceId: MaybeRef<string>) {
     for (const view of state.views) {
       view.active = false
     }
+    deactivate()
   }
 
   function initializeView(args: InitializeViewArgs): MenuView {

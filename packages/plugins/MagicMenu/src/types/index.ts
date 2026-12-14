@@ -82,6 +82,7 @@ export interface MenuView {
   parent: { item: string; views: string[] }
   placement: MenuPlacement
   state: {
+    selecting: boolean
     selectAbortController: AbortController
     unselectAbortController: AbortController
     clicked?: Coordinates
