@@ -84,6 +84,7 @@ function createTransitionWrapper(toastId: ToastId) {
         <button data-test-id="${TestId.AddBtn}" @click="addToast">Add</button>
         <button data-test-id="${TestId.SwapBtn}" @click="swap">Swap</button>
         <button data-test-id="${TestId.HideBtn}" @click="hideNamed">Hide</button>
+        <button data-test-id="${TestId.ShowBtn}" @click="show()">Show</button>
         <button data-test-id="${TestId.ReplaceBtn}" @click="replace">Replace</button>
         <span data-test-id="${TestId.Count}">{{ count }}</span>
         <span data-test-id="${TestId.EnterClasses}">{{ enterClasses }}</span>
@@ -250,6 +251,40 @@ describe('MagicToast - Transition', () => {
         await expect
           .element(page.getByTestId(TestId.EnterClasses))
           .toHaveTextContent('custom-toast-enter-active')
+      } finally {
+        unmount()
+      }
+    })
+  })
+
+  describe('calls during a leave', () => {
+    it('show() while hide() is still leaving keeps the toasts', async () => {
+      const { container, unmount } = mountWithApp(
+        createTransitionWrapper(ToastId.TransitionLeaveShow)
+      )
+
+      try {
+        click(container, TestId.AddBtn)
+
+        await expect
+          .element(page.getByTestId(TestId.EnterClasses))
+          .toHaveTextContent('custom-toast-enter-active')
+
+        click(container, TestId.HideBtn)
+        await nextTick()
+        click(container, TestId.ShowBtn)
+
+        await expect
+          .element(page.getByTestId(TestId.Count))
+          .toHaveTextContent('1')
+        await expect
+          .poll(
+            () =>
+              document.querySelectorAll(
+                `.magic-toast-provider[data-id="${ToastId.TransitionLeaveShow}"] .magic-toast-view`
+              ).length
+          )
+          .toBe(1)
       } finally {
         unmount()
       }

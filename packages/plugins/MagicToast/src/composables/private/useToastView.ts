@@ -71,10 +71,6 @@ export function useToastView(instanceId: MaybeRef<string>) {
     state.views.hidden = state.views.hidden?.filter((view) => view.id !== id)
   }
 
-  // Only searches visible views — used by the enter/leave transition
-  // callbacks in useToastCallback, which must not match toasts parked in
-  // views.hidden (a hide() triggers a leave transition for those toasts,
-  // and onAfterLeave would otherwise delete them right after hiding).
   function getView(id: string) {
     return state.views.visible?.find((view) => view.id === id)
   }

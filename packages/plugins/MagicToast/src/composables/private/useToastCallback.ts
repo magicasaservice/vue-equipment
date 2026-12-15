@@ -61,14 +61,7 @@ export function useToastCallback(instanceId: MaybeRef<string>) {
     emitter.emit('leave', toValue(instanceId))
   }
 
-  function onAfterLeave(el: Element) {
-    const mappedEl = el as HTMLElement
-    const view = getView(mappedEl.dataset.id ?? '')
-
-    if (view) {
-      deleteView(view.id)
-    }
-
+  function onAfterLeave() {
     emitter.emit('afterLeave', toValue(instanceId))
   }
 

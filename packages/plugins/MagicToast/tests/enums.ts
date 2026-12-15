@@ -84,6 +84,7 @@ export enum ToastId {
   TransitionEarlyHide = 'transition-early-hide',
   TransitionSameTick = 'transition-same-tick',
   TransitionSameTickAdd = 'transition-same-tick-add',
+  TransitionLeaveShow = 'transition-leave-show',
   TransitionNamed = 'transition-named',
 }
 
