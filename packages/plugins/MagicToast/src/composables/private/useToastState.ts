@@ -25,6 +25,7 @@ export function useToastState(instanceId: MaybeRef<string>) {
       views: { visible: [], hidden: [] },
       expanded: false,
       animating: false,
+      override: { enter: undefined, leave: undefined },
     }
 
     return reactive(state)

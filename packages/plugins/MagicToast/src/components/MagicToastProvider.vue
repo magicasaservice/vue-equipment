@@ -14,7 +14,10 @@
         ref="list"
         tag="ol"
         class="magic-toast-provider__list"
-        :name="state.options.transition"
+        :name="mappedLeaveTransition"
+        :enter-from-class="`${mappedEnterTransition}-enter-from`"
+        :enter-active-class="`${mappedEnterTransition}-enter-active`"
+        :enter-to-class="`${mappedEnterTransition}-enter-to`"
         @before-enter="onBeforeEnter"
         @enter="onEnter"
         @after-enter="onAfterEnter"
@@ -50,7 +53,7 @@
 </template>
 
 <script lang="ts" setup>
-import { provide, toValue, useTemplateRef, watch } from 'vue'
+import { computed, provide, toValue, useTemplateRef, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { useToastState } from '../composables/private/useToastState'
 import { useToastView } from '../composables/private/useToastView'
@@ -85,6 +88,15 @@ defineOptions({
 const { deleteView } = useToastView(id)
 const { initializeState } = useToastState(id)
 const state = initializeState(options)
+
+const mappedEnterTransition = computed(
+  () => state.override.enter ?? state.options.transition
+)
+
+// The name also sets the move class, so it follows the leave override
+const mappedLeaveTransition = computed(
+  () => state.override.leave ?? state.options.transition
+)
 
 const listRef = useTemplateRef('list')
 

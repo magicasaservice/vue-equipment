@@ -354,7 +354,7 @@ remove(id)
 
 #### clear
 
-Removes all toasts, including any currently hidden via `hide()`. Optionally pass a transition name to use while clearing, instead of the toaster’s configured `transition` option.
+Removes all toasts, including any currently hidden via `hide()`. Optionally pass a transition name to use while clearing, instead of the toaster’s configured `transition` option. Without a name, the toasts leave at once, with no transition. Calling `clear()` with no toasts, visible or hidden, is a no-op.
 
 ```js
 clear()
@@ -363,9 +363,9 @@ clear('my-clear-transition')
 
 #### hide / show
 
-Temporarily hide the entire toast stack and restore it later, preserving each toast’s state (props, timers, etc.) in between. Auto-dismiss timers are paused while hidden and resume when shown again. Both optionally take a transition name to use instead of the toaster’s configured `transition` option. Calling `hide()` with nothing to hide, or `show()` with nothing hidden, is a no-op.
+Temporarily hide the entire toast stack and restore it later, preserving each toast’s state (props, timers, etc.) in between. Auto-dismiss timers are paused while hidden and resume when shown again. Both optionally take a transition name to use instead of the toaster’s configured `transition` option. Without a name, the stack leaves and returns at once, with no transition. Calling `hide()` with nothing to hide, or `show()` with nothing hidden, is a no-op.
 
-Calling `add()` while the stack is hidden reveals it again immediately, so a new toast is never silently queued out of sight — it’s equivalent to calling `show()` first.
+Calling `add()` while the stack is hidden reveals it again with the configured `transition`, so a new toast is never silently queued out of sight.
 
 ```js
 hide()

@@ -47,12 +47,19 @@ export interface ToastViews {
   hidden: ToastView[]
 }
 
+export interface ToastOverride {
+  enter: string | undefined
+  leave: string | undefined
+}
+
 export interface ToastState {
   id: string
   refCount: number
   views: ToastViews
   expanded: boolean
   animating: boolean
+  // Per-call transition names, held for one tick so options stay untouched
+  override: ToastOverride
   options: RequiredMagicToastOptions
 }
 

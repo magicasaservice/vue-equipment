@@ -60,19 +60,19 @@ export function useMagicToast(id: MaybeRef<string>) {
   }
 
   async function clear(transition?: string) {
-    // Save transition
-    const lastTransition = state.options.transition
+    // Nothing to clear
+    if (state.views.visible.length === 0 && state.views.hidden.length === 0) {
+      return
+    }
 
-    // Set transition
-    state.options.transition = transition ?? ''
+    state.override.leave = transition ?? ''
 
     // Clear, including any toasts currently hidden via hide()
     state.views.visible = []
     state.views.hidden = []
     await nextTick()
 
-    // Restore transition
-    state.options.transition = lastTransition
+    state.override.leave = undefined
   }
 
   async function hide(transition?: string) {
@@ -81,11 +81,7 @@ export function useMagicToast(id: MaybeRef<string>) {
       return
     }
 
-    // Save transition
-    const lastTransition = state.options.transition
-
-    // Set transition
-    state.options.transition = transition ?? ''
+    state.override.leave = transition ?? ''
 
     // Pause timeouts while hidden
     state.views.visible.forEach((view) => {
@@ -97,8 +93,7 @@ export function useMagicToast(id: MaybeRef<string>) {
     state.views.visible = []
     await nextTick()
 
-    // Restore transition
-    state.options.transition = lastTransition
+    state.override.leave = undefined
   }
 
   async function show(transition?: string) {
@@ -107,11 +102,7 @@ export function useMagicToast(id: MaybeRef<string>) {
       return
     }
 
-    // Save transition
-    const lastTransition = state.options.transition
-
-    // Set transition
-    state.options.transition = transition ?? ''
+    state.override.enter = transition ?? ''
 
     // Restore stashed views
     state.views.visible = state.views.hidden
@@ -123,8 +114,7 @@ export function useMagicToast(id: MaybeRef<string>) {
       view.timeout?.play()
     })
 
-    // Restore transition
-    state.options.transition = lastTransition
+    state.override.enter = undefined
   }
 
   function expand() {

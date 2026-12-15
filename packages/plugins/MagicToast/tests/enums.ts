@@ -80,6 +80,11 @@ export enum ToastId {
   RenderTeleport = 'render-teleport',
   RenderTeleportCustom = 'render-teleport-custom',
   RenderTeleportDisabled = 'render-teleport-disabled',
+  TransitionEarlyClear = 'transition-early-clear',
+  TransitionEarlyHide = 'transition-early-hide',
+  TransitionSameTick = 'transition-same-tick',
+  TransitionSameTickAdd = 'transition-same-tick-add',
+  TransitionNamed = 'transition-named',
 }
 
 export enum TestId {
@@ -105,4 +110,8 @@ export enum TestId {
   ClearEvents = 'clear-events',
   Events = 'events',
   ToastMsg = 'toast-msg',
+  SwapBtn = 'swap-btn',
+  ReplaceBtn = 'replace-btn',
+  EnterClasses = 'enter-classes',
+  LeaveClasses = 'leave-classes',
 }
