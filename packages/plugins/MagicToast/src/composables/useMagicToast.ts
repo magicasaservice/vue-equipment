@@ -1,4 +1,5 @@
 import { computed, nextTick, toValue } from 'vue'
+import { useMagicError } from '@maas/vue-equipment/plugins/MagicError'
 import { useToastTimeout } from './private/useToastTimeout'
 import { useToastState } from './private/useToastState'
 import { useToastView } from './private/useToastView'
@@ -17,6 +18,11 @@ export interface AddArgs {
 
 export function useMagicToast(id: MaybeRef<string>) {
   // Private state
+  const { logWarning } = useMagicError({
+    prefix: 'MagicToast',
+    source: 'useMagicToast',
+  })
+
   const { initializeState } = useToastState(toValue(id))
   const state = initializeState()
 
@@ -26,6 +32,22 @@ export function useMagicToast(id: MaybeRef<string>) {
   const toasts = computed(() => state.views.visible)
   const count = computed(() => toasts.value?.length)
   const hidden = computed(() => state.views.hidden?.length)
+
+  // Private functions
+  function mapTransition(transition: unknown) {
+    const mappedTransition = transition ?? ''
+
+    // A bare handler such as @click="clear" passes the event as the name
+    if (typeof mappedTransition !== 'string') {
+      logWarning(
+        `The transition name passed to clear(), hide() or show() (${String(transition)}) needs to be a string and is ignored`
+      )
+
+      return ''
+    }
+
+    return mappedTransition
+  }
 
   // Public functions
   function add(args: AddArgs) {
@@ -60,12 +82,14 @@ export function useMagicToast(id: MaybeRef<string>) {
   }
 
   async function clear(transition?: string) {
+    const mappedTransition = mapTransition(transition)
+
     // Nothing to clear
     if (state.views.visible.length === 0 && state.views.hidden.length === 0) {
       return
     }
 
-    state.override.leave = transition ?? ''
+    state.override.leave = mappedTransition
 
     // Clear, including any toasts currently hidden via hide()
     state.views.visible = []
@@ -76,12 +100,14 @@ export function useMagicToast(id: MaybeRef<string>) {
   }
 
   async function hide(transition?: string) {
+    const mappedTransition = mapTransition(transition)
+
     // Nothing to hide, or already hidden
     if (state.views.visible.length === 0) {
       return
     }
 
-    state.override.leave = transition ?? ''
+    state.override.leave = mappedTransition
 
     // Pause timeouts while hidden
     state.views.visible.forEach((view) => {
@@ -97,12 +123,14 @@ export function useMagicToast(id: MaybeRef<string>) {
   }
 
   async function show(transition?: string) {
+    const mappedTransition = mapTransition(transition)
+
     // Nothing hidden to restore
     if (state.views.hidden.length === 0) {
       return
     }
 
-    state.override.enter = transition ?? ''
+    state.override.enter = mappedTransition
 
     // Restore stashed views
     state.views.visible = state.views.hidden

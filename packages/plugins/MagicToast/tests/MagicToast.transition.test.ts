@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { defineComponent, nextTick, onBeforeUnmount, ref } from 'vue'
 import MagicToastProvider from '../src/components/MagicToastProvider.vue'
@@ -150,9 +150,46 @@ function createEarlyHideWrapper(toastId: ToastId) {
   })
 }
 
+function createBareHandlerWrapper(toastId: ToastId) {
+  return defineComponent({
+    components: { MagicToastProvider },
+    setup() {
+      const api = useMagicToast(toastId)
+      const probe = useTransitionProbe(toastId)
+
+      function addToast() {
+        api.add({ component: SimpleToast })
+      }
+
+      return { ...api, ...probe, options, addToast }
+    },
+    // Bound without parentheses, so each call receives the click event
+    template: `
+      <div>
+        <button data-test-id="${TestId.AddBtn}" @click="addToast">Add</button>
+        <button data-test-id="${TestId.ClearBtn}" @click="clear">Clear</button>
+        <button data-test-id="${TestId.HideBtn}" @click="hide">Hide</button>
+        <button data-test-id="${TestId.ShowBtn}" @click="show">Show</button>
+        <span data-test-id="${TestId.Count}">{{ count }}</span>
+        <span data-test-id="${TestId.EnterClasses}">{{ enterClasses }}</span>
+        <span data-test-id="${TestId.LeaveClasses}">{{ leaveClasses }}</span>
+        <MagicToastProvider id="${toastId}" :options="options" />
+      </div>
+    `,
+  })
+}
+
 function click(container: HTMLElement, id: TestId) {
   const button = container.querySelector<HTMLElement>(`[data-test-id="${id}"]`)
   button?.click()
+}
+
+function transitionWarnings(calls: Array<Array<unknown>>) {
+  return calls.filter((call) =>
+    call.some(
+      (arg) => typeof arg === 'string' && arg.includes('transition name')
+    )
+  )
 }
 
 describe('MagicToast - Transition', () => {
@@ -328,6 +365,80 @@ describe('MagicToast - Transition', () => {
           .element(page.getByTestId(TestId.EnterClasses))
           .toHaveTextContent('custom-toast-enter-active')
       } finally {
+        unmount()
+      }
+    })
+  })
+
+  describe('names that are not strings', () => {
+    it('clear bound without parentheses warns and leaves without a name', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const { container, unmount } = mountWithApp(
+        createBareHandlerWrapper(ToastId.TransitionBareClear)
+      )
+
+      try {
+        click(container, TestId.AddBtn)
+
+        await expect
+          .element(page.getByTestId(TestId.EnterClasses))
+          .toHaveTextContent('custom-toast-enter-active')
+
+        click(container, TestId.ClearBtn)
+
+        expect(transitionWarnings(warnSpy.mock.calls).length).toBe(1)
+        await expect
+          .element(page.getByTestId(TestId.LeaveClasses))
+          .toHaveTextContent(/ -leave-active/)
+        await expect
+          .element(page.getByTestId(TestId.Count))
+          .toHaveTextContent('0')
+      } finally {
+        warnSpy.mockRestore()
+        unmount()
+      }
+    })
+
+    it('hide and show bound without parentheses warn and move the stack without a name', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const { container, unmount } = mountWithApp(
+        createBareHandlerWrapper(ToastId.TransitionBareHideShow)
+      )
+
+      try {
+        click(container, TestId.AddBtn)
+
+        await expect
+          .element(page.getByTestId(TestId.EnterClasses))
+          .toHaveTextContent('custom-toast-enter-active')
+
+        click(container, TestId.HideBtn)
+
+        expect(transitionWarnings(warnSpy.mock.calls).length).toBe(1)
+        await expect
+          .element(page.getByTestId(TestId.LeaveClasses))
+          .toHaveTextContent(/ -leave-active/)
+
+        // Let the leave finish before the stack comes back
+        await expect
+          .poll(() =>
+            document.querySelector(
+              `.magic-toast-provider[data-id="${ToastId.TransitionBareHideShow}"] .magic-toast-view`
+            )
+          )
+          .toBeNull()
+
+        click(container, TestId.ShowBtn)
+
+        expect(transitionWarnings(warnSpy.mock.calls).length).toBe(2)
+        await expect
+          .element(page.getByTestId(TestId.EnterClasses))
+          .toHaveTextContent(/ -enter-active/)
+        await expect
+          .element(page.getByTestId(TestId.Count))
+          .toHaveTextContent('1')
+      } finally {
+        warnSpy.mockRestore()
         unmount()
       }
     })
