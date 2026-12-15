@@ -1,7 +1,7 @@
 <template>
   <div class="flex gap-2">
     <m-button @click="onClick">Add Toast</m-button>
-    <m-button @click="clear">Clear All</m-button>
+    <m-button @click="clear()">Clear All</m-button>
   </div>
   <magic-toast-provider id="magic-toast-clear-all-demo" />
 </template>
