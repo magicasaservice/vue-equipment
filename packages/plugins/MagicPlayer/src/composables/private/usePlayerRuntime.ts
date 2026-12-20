@@ -174,6 +174,7 @@ export function usePlayerRuntime(args: UsePlayerRuntimeArgs) {
 
       cancelPause?.()
       cancelPause = useEventListener(mediaRef, 'pause', () => {
+        deferredLoading.value = false
         hls?.stopLoad()
       })
 
@@ -183,6 +184,11 @@ export function usePlayerRuntime(args: UsePlayerRuntimeArgs) {
       cancelPlay = useEventListener(mediaRef, 'play', () => {
         hls?.startLoad()
       })
+
+      // Started while hls.js was still on its way, so the play event was missed
+      if (!el.paused) {
+        deferredLoading.value = true
+      }
 
       hls.loadSource(currentSrc)
       hls.attachMedia(el)

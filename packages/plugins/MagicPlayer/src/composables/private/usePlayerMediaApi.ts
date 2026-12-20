@@ -44,10 +44,6 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
     let errorCode = 'play_promise_rejected'
 
     switch (originalError.name) {
-      case 'AbortError':
-        message = 'The play() request was aborted'
-        errorCode = 'play_promise_aborted'
-        break
       case 'NotAllowedError':
         message = 'Autoplay was prevented, user interaction required'
         errorCode = 'play_promise_not_allowed'
@@ -88,6 +84,23 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
   }
 
   // Private functions
+  function requestPlay(el: HTMLMediaElement) {
+    el.play()?.catch((error) => {
+      // A pause or a new source aborts a request that is still pending. That is
+      // no error, and by now the next request might be on its way.
+      if (error.name === 'AbortError') {
+        if (el.paused) {
+          playing.value = false
+        }
+        return
+      }
+
+      // Reset state if play was rejected
+      playing.value = false
+      handlePlayPromiseError(error)
+    })
+  }
+
   function timeRangeToArray(timeRanges: TimeRanges) {
     let ranges: [number, number][] = []
     for (let i = 0; i < timeRanges.length; ++i) {
@@ -134,8 +147,15 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
     if (playing.value) {
       const el = toValue(mediaRef)
       if (el) {
-        el.play()
+        requestPlay(el)
       }
+    }
+  })
+
+  // While the media buffers, `playing` is false already and won’t change
+  watch(paused, (value) => {
+    if (value) {
+      toValue(mediaRef)?.pause()
     }
   })
 
@@ -161,13 +181,7 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
       }
 
       if (value) {
-        const playPromise = el.play()
-
-        playPromise?.catch((error) => {
-          // Reset state if play was rejected
-          playing.value = false
-          handlePlayPromiseError(error)
-        })
+        requestPlay(el)
       } else {
         el.pause()
       }
@@ -229,13 +243,24 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
     ended.value = true
   }
 
+  // Both events arrive late: when the media element has moved on by then, they
+  // are outdated and would revert the latest play or pause
   function pauseCallback() {
+    if (!toValue(mediaRef)?.paused) {
+      return
+    }
+
     playing.value = false
     paused.value = true
   }
 
   function playCallback() {
+    if (toValue(mediaRef)?.paused) {
+      return
+    }
+
     playing.value = true
+    paused.value = false
     started.value = true
   }
 

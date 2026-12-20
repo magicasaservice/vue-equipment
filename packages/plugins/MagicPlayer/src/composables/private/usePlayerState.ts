@@ -30,6 +30,7 @@ export function usePlayerState(id: MaybeRef<string>) {
       loaded: false,
       muted: false,
       paused: false,
+      autoPaused: false,
       playing: false,
       rate: 1,
       seeking: false,

@@ -20,6 +20,7 @@ import {
 } from '@maas/vue-equipment/utils'
 import { clampValue, mapValue } from '@maas/vue-equipment/utils'
 import { usePlayerVideoApi } from './usePlayerVideoApi'
+import { isPlayRequested } from '../../utils/isPlayRequested'
 import { usePlayerState } from './usePlayerState'
 
 import type { MaybeRef, Ref, WatchHandle } from 'vue'
@@ -49,7 +50,6 @@ export function usePlayerControlsApi(args: UsePlayerControlsApiArgs) {
     scrubbedPercentage,
     thumbPercentage,
     popoverOffsetX,
-    playing,
     buffered,
     controlsBarRect,
     controlsTrackRect,
@@ -217,7 +217,7 @@ export function usePlayerControlsApi(args: UsePlayerControlsApiArgs) {
     } else {
       // Capture pointer, update state, pause video
       guardedSetPointerCapture({ event: e, element: barRef?.value })
-      resumePlay.value = playing.value
+      resumePlay.value = isPlayRequested(state)
       dragging.value = true
       touched.value = true
       pause()

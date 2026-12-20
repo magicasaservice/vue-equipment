@@ -171,9 +171,9 @@ rows:
       - label: 'false'
   - items:
       - label: playback
-        description: Override how playback is managed in relation to the visibility inside the viewport and the window’s focus.
-      - label: string[]
-        description: ('viewport' | 'window')[]
+        description: Override how playback is managed in relation to the visibility inside the viewport and the window’s focus. The player only resumes what it has paused itself, so calling `pause()` in the meantime keeps it paused. Set to `false` to turn both off.
+      - label: string[] | false
+        description: ('viewport' | 'window')[] | false
       - label: "['viewport'] | ['viewport', 'window']"
         description: Dependant on `options.mode`
   - items:
@@ -515,11 +515,6 @@ rows:
       - label: play_promise_rejected
       - plaintext: true
         label: Play promise was rejected
-  - items:
-      - label: usePlayerMediaApi
-      - label: play_promise_aborted
-      - plaintext: true
-        label: The play() request was aborted
   - items:
       - label: usePlayerMediaApi
       - label: play_promise_not_allowed

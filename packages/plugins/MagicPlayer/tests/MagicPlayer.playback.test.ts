@@ -1,0 +1,305 @@
+import { describe, it, expect, vi } from 'vitest'
+import { render } from 'vitest-browser-vue'
+import { page } from 'vitest/browser'
+import { defineComponent, nextTick, onMounted } from 'vue'
+import MagicPlayerProvider from '../src/components/MagicPlayerProvider.vue'
+import MagicPlayerVideo from '../src/components/MagicPlayerVideo.vue'
+import MagicPlayerVideoControls from '../src/components/MagicPlayerVideoControls.vue'
+import MagicPlayerTimeline from '../src/components/MagicPlayerTimeline.vue'
+import MagicPlayerDisplayTime from '../src/components/MagicPlayerDisplayTime.vue'
+import { useMagicPlayer } from '../src/composables/useMagicPlayer'
+import { PlayerId, TestId } from './enums'
+
+import type { MagicPlayerOptions } from '../src/types'
+
+const VIDEO_SRC =
+  'https://stream.mux.com/kj7uNjRztuyNotBkAI55oUeVKSSN1C4ONrIYuYcRKxo/highest.mp4'
+const HLS_SRC =
+  'https://stream.mux.com/kj7uNjRztuyNotBkAI55oUeVKSSN1C4ONrIYuYcRKxo.m3u8'
+
+const gc = {
+  global: {
+    components: { MagicPlayerTimeline, MagicPlayerDisplayTime },
+  },
+}
+
+function createPlayer(id: PlayerId, options: Partial<MagicPlayerOptions> = {}) {
+  const opts = { src: VIDEO_SRC, preload: 'none' as const, ...options }
+
+  return defineComponent({
+    components: {
+      MagicPlayerProvider,
+      MagicPlayerVideo,
+      MagicPlayerVideoControls,
+    },
+    setup() {
+      const api = useMagicPlayer(id)
+      api.muted.value = true
+      return { ...api, opts }
+    },
+    template: `
+      <div>
+        <button data-test-id="${TestId.Play}" @click="videoApi.play()">Play</button>
+        <button data-test-id="${TestId.Pause}" @click="videoApi.pause()">Pause</button>
+        <button data-test-id="${TestId.Toggle}" @click="videoApi.togglePlay()">Toggle</button>
+        <span data-test-id="${TestId.Playing}">{{ playing }}</span>
+        <span data-test-id="${TestId.Paused}">{{ paused }}</span>
+        <div style="width: 320px">
+          <MagicPlayerProvider id="${id}" :options="opts">
+            <MagicPlayerVideo />
+            <MagicPlayerVideoControls :standalone="true" />
+          </MagicPlayerProvider>
+        </div>
+      </div>
+    `,
+  })
+}
+
+function getVideo() {
+  return document.querySelector<HTMLVideoElement>('.magic-player-video')!
+}
+
+// Clicks without awaiting the browser, so no media event gets in between
+function clickNow(testId: TestId) {
+  document
+    .querySelector<HTMLButtonElement>(`[data-test-id="${testId}"]`)!
+    .click()
+}
+
+async function startBuffering() {
+  await page.getByTestId(TestId.Play).click()
+  await vi.waitFor(() => expect(getVideo().paused).toBe(false))
+  getVideo().dispatchEvent(new Event('waiting'))
+  await expect
+    .element(page.getByTestId(TestId.Playing))
+    .toHaveTextContent('false')
+}
+
+function settle() {
+  return new Promise((resolve) => setTimeout(resolve, 300))
+}
+
+async function moveOutOfView() {
+  getVideo().parentElement!.style.translate = '0 300vh'
+  await settle()
+}
+
+async function moveIntoView() {
+  getVideo().parentElement!.style.translate = 'none'
+  await settle()
+}
+
+describe('MagicPlayer - Playback', () => {
+  describe('while buffering', () => {
+    it('pause stops the video', async () => {
+      render(createPlayer(PlayerId.PbPauseBuffering), gc)
+      await startBuffering()
+
+      await page.getByTestId(TestId.Pause).click()
+      await nextTick()
+
+      expect(getVideo().paused).toBe(true)
+    })
+
+    it('togglePlay stops the video', async () => {
+      render(createPlayer(PlayerId.PbToggleBuffering), gc)
+      await startBuffering()
+
+      await page.getByTestId(TestId.Toggle).click()
+      await nextTick()
+
+      expect(getVideo().paused).toBe(true)
+      await expect
+        .element(page.getByTestId(TestId.Paused))
+        .toHaveTextContent('true')
+    })
+
+    it('window blur pauses and window focus resumes', async () => {
+      render(createPlayer(PlayerId.PbWindowBuffering), gc)
+      await startBuffering()
+
+      window.dispatchEvent(new Event('blur'))
+      await nextTick()
+      expect(getVideo().paused).toBe(true)
+
+      await settle()
+      window.dispatchEvent(new Event('focus'))
+      await nextTick()
+      expect(getVideo().paused).toBe(false)
+    })
+
+    it('dragging the timeline resumes afterwards', async () => {
+      render(createPlayer(PlayerId.PbDragBuffering), gc)
+      await startBuffering()
+
+      const timeline = document.querySelector('.magic-player-timeline__target')!
+      const init = { bubbles: true, isPrimary: true, pointerId: 1 }
+      timeline.dispatchEvent(new PointerEvent('pointerdown', init))
+      await nextTick()
+      expect(getVideo().paused).toBe(true)
+
+      document.dispatchEvent(new PointerEvent('pointerup', init))
+      await settle()
+      expect(getVideo().paused).toBe(false)
+    })
+  })
+
+  describe('in quick succession', () => {
+    it('pause right after play stays paused', async () => {
+      render(createPlayer(PlayerId.PbPauseStarting), gc)
+      const play = vi.spyOn(getVideo(), 'play')
+
+      clickNow(TestId.Play)
+      await nextTick()
+      clickNow(TestId.Pause)
+      await settle()
+
+      expect(getVideo().paused).toBe(true)
+      expect(play).toHaveBeenCalledTimes(1)
+      await expect
+        .element(page.getByTestId(TestId.Paused))
+        .toHaveTextContent('true')
+    })
+
+    it('play right after pause keeps playing', async () => {
+      render(createPlayer(PlayerId.PbPlayAgain), gc)
+
+      clickNow(TestId.Play)
+      await nextTick()
+      clickNow(TestId.Pause)
+      await nextTick()
+      clickNow(TestId.Play)
+      await settle()
+
+      expect(getVideo().paused).toBe(false)
+      await expect
+        .element(page.getByTestId(TestId.Paused))
+        .toHaveTextContent('false')
+    })
+
+    it('pausing a video that is still starting is no error', async () => {
+      const onError = vi.spyOn(console, 'error')
+      const onRejection = vi.fn((event: Event) => event.preventDefault())
+      window.addEventListener('unhandledrejection', onRejection)
+      render(createPlayer(PlayerId.PbAborted), gc)
+
+      clickNow(TestId.Play)
+      await nextTick()
+      clickNow(TestId.Pause)
+      await settle()
+      window.removeEventListener('unhandledrejection', onRejection)
+
+      expect(onError).not.toHaveBeenCalled()
+      expect(onRejection).not.toHaveBeenCalled()
+      onError.mockRestore()
+    })
+  })
+
+  describe('outside of the api', () => {
+    it('paused follows the video element', async () => {
+      render(createPlayer(PlayerId.PbNative), gc)
+      await page.getByTestId(TestId.Play).click()
+      await settle()
+
+      getVideo().pause()
+      await expect
+        .element(page.getByTestId(TestId.Paused))
+        .toHaveTextContent('true')
+
+      getVideo()
+        .play()
+        .catch(() => {})
+      await expect
+        .element(page.getByTestId(TestId.Paused))
+        .toHaveTextContent('false')
+    })
+
+    it('window focus leaves a paused video paused', async () => {
+      render(createPlayer(PlayerId.PbWindowPaused), gc)
+      await startBuffering()
+      await page.getByTestId(TestId.Pause).click()
+
+      window.dispatchEvent(new Event('blur'))
+      await settle()
+      window.dispatchEvent(new Event('focus'))
+      await settle()
+
+      expect(getVideo().paused).toBe(true)
+    })
+  })
+
+  describe('in and out of view', () => {
+    it('resumes a video that was buffering', async () => {
+      render(createPlayer(PlayerId.PbViewBuffering), gc)
+      await settle()
+      await startBuffering()
+
+      await moveOutOfView()
+      expect(getVideo().paused).toBe(true)
+
+      await moveIntoView()
+      expect(getVideo().paused).toBe(false)
+    })
+
+    it('pause while out of view keeps the video paused', async () => {
+      render(createPlayer(PlayerId.PbViewPaused), gc)
+      await settle()
+      await startBuffering()
+
+      await moveOutOfView()
+      await page.getByTestId(TestId.Pause).click()
+
+      await moveIntoView()
+      expect(getVideo().paused).toBe(true)
+    })
+
+    it('window blur while out of view still resumes in view', async () => {
+      render(createPlayer(PlayerId.PbViewWindow), gc)
+      await settle()
+      await startBuffering()
+
+      await moveOutOfView()
+      window.dispatchEvent(new Event('blur'))
+      window.dispatchEvent(new Event('focus'))
+      await settle()
+      expect(getVideo().paused).toBe(true)
+
+      await moveIntoView()
+      expect(getVideo().paused).toBe(false)
+    })
+
+    it('playback=false leaves the video alone', async () => {
+      render(createPlayer(PlayerId.PbUnmanaged, { playback: false }), gc)
+      await settle()
+      await startBuffering()
+
+      window.dispatchEvent(new Event('blur'))
+      await moveOutOfView()
+
+      expect(getVideo().paused).toBe(false)
+    })
+  })
+
+  describe('hls', () => {
+    it('play before the stream is attached starts the video', async () => {
+      const player = createPlayer(PlayerId.PbHlsEarly, {
+        src: HLS_SRC,
+        srcType: 'hls',
+      })
+      const wrapper = defineComponent({
+        components: { player },
+        setup() {
+          const { videoApi } = useMagicPlayer(PlayerId.PbHlsEarly)
+          onMounted(() => videoApi.play())
+        },
+        template: `<player />`,
+      })
+      render(wrapper, gc)
+
+      await vi.waitFor(
+        () => expect(getVideo().currentTime).toBeGreaterThan(0),
+        { timeout: 10000 }
+      )
+    }, 15000)
+  })
+})

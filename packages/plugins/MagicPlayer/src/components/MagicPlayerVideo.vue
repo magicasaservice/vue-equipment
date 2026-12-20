@@ -16,7 +16,6 @@ import {
   inject,
   onBeforeUnmount,
   onMounted,
-  shallowRef,
   toRefs,
   useTemplateRef,
   watch,
@@ -29,6 +28,7 @@ import {
 import { useMagicError } from '@maas/vue-equipment/plugins/MagicError'
 import { usePlayerVideoApi } from '../composables/private/usePlayerVideoApi'
 import { usePlayerMediaApi } from '../composables/private/usePlayerMediaApi'
+import { usePlayerAutoPause } from '../composables/private/usePlayerAutoPause'
 import { usePlayerRuntime } from '../composables/private/usePlayerRuntime'
 import { usePlayerState } from '../composables/private/usePlayerState'
 import { videoModePlaybackDefaults } from '../utils/playbackDefaults'
@@ -76,7 +76,7 @@ const { initialize } = usePlayerRuntime({
 
 const { initializeState } = usePlayerState(injectedInstanceId)
 const state = initializeState()
-const { muted, playing, started, loaded } = toRefs(state)
+const { muted, started, loaded } = toRefs(state)
 
 // Counted from the options rather than read from the shared state, which the
 // provider only fills in once it mounts.
@@ -89,53 +89,48 @@ usePlayerMediaApi({
   mediaRef: elRef,
 })
 
-const { play, pause, mute, initializeFullscreen } = usePlayerVideoApi({
+const { play, mute, initializeFullscreen } = usePlayerVideoApi({
   id: injectedInstanceId,
   videoRef: elRef,
   playerRef: injectedPlayerRef,
 })
 
+const { autoPause, autoResume } = usePlayerAutoPause({
+  id: injectedInstanceId,
+})
+
 // Lifecycle hooks and listeners
-const wasPlaying = shallowRef(false)
 const isVisible = useElementVisibility(elRef)
 
 const manageWindow = computed(() => {
-  const playbackOptions = injectedOptions.playback || videoModePlaybackDefaults
+  const playbackOptions = injectedOptions.playback ?? videoModePlaybackDefaults
   return playbackOptions !== false && playbackOptions?.includes('window')
 })
 
 const manageViewport = computed(() => {
-  const playbackOptions = injectedOptions.playback || videoModePlaybackDefaults
+  const playbackOptions = injectedOptions.playback ?? videoModePlaybackDefaults
   return playbackOptions !== false && playbackOptions?.includes('viewport')
 })
 
 function onWindowFocus() {
-  if (isVisible.value && wasPlaying.value) {
-    play()
+  if (isVisible.value) {
+    autoResume()
   }
-}
-
-function onWindowBlur() {
-  wasPlaying.value = playing.value
-  pause()
 }
 
 if (manageWindow.value) {
   cancelFocus = useEventListener(defaultWindow, 'focus', onWindowFocus)
-  cancelBlur = useEventListener(defaultWindow, 'blur', onWindowBlur)
+  cancelBlur = useEventListener(defaultWindow, 'blur', autoPause)
 }
 
 // If viewport is managed, autoplay when the video
 // has loaded, is visible and autoplay is enabled
 if (manageViewport.value) {
   watch(isVisible, (value) => {
-    if (!value) {
-      wasPlaying.value = playing.value
-      pause()
-    }
-
-    if (value && wasPlaying.value) {
-      play()
+    if (value) {
+      autoResume()
+    } else {
+      autoPause()
     }
 
     if (value && injectedOptions.autoplay && !started.value) {
