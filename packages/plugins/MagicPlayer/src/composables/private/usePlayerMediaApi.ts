@@ -1,6 +1,7 @@
 import { onScopeDispose, toRefs, toValue, unref, watch } from 'vue'
 import { useEventListener, watchIgnorable } from '@vueuse/core'
 import { useMagicError } from '@maas/vue-equipment/plugins/MagicError'
+import { isPlayRequested } from '../../utils/isPlayRequested'
 import { usePlayerState } from './usePlayerState'
 
 import type { MaybeRef, Ref } from 'vue'
@@ -29,6 +30,7 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
     loaded,
     muted,
     paused,
+    autoPaused,
     playing,
     rate,
     seeking,
@@ -97,6 +99,9 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
 
       // Reset state if play was rejected
       playing.value = false
+      if (el.paused) {
+        paused.value = true
+      }
       handlePlayPromiseError(error)
     })
   }
@@ -261,6 +266,7 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
 
     playing.value = true
     paused.value = false
+    autoPaused.value = false
     started.value = true
   }
 
@@ -344,6 +350,13 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
     cancelPlay()
     cancelVolumechange()
     cancelError()
+
+    // The element is gone, but a shared state outlives it
+    if (isPlayRequested(state)) {
+      playing.value = false
+      paused.value = true
+    }
+    autoPaused.value = false
   }, true)
 }
 

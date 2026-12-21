@@ -77,7 +77,7 @@ const { play } = usePlayerAudioApi({
 
 const { initializeState } = usePlayerState(injectedInstanceId)
 const state = initializeState()
-const { started } = toRefs(state)
+const { started, loaded } = toRefs(state)
 
 const { autoPause, autoResume } = usePlayerAutoPause({
   id: injectedInstanceId,
@@ -119,6 +119,18 @@ if (manageViewport.value) {
       play()
     }
   })
+}
+
+if (!manageViewport.value) {
+  watch(
+    loaded,
+    (value) => {
+      if (value && !started.value && injectedOptions.autoplay) {
+        play()
+      }
+    },
+    { once: true }
+  )
 }
 
 onMounted(() => {

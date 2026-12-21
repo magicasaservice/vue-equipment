@@ -1,9 +1,10 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, onTestFinished } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { page } from 'vitest/browser'
-import { defineComponent, nextTick, onMounted } from 'vue'
+import { defineComponent, nextTick, onMounted, ref } from 'vue'
 import MagicPlayerProvider from '../src/components/MagicPlayerProvider.vue'
 import MagicPlayerVideo from '../src/components/MagicPlayerVideo.vue'
+import MagicPlayerAudio from '../src/components/MagicPlayerAudio.vue'
 import MagicPlayerVideoControls from '../src/components/MagicPlayerVideoControls.vue'
 import MagicPlayerTimeline from '../src/components/MagicPlayerTimeline.vue'
 import MagicPlayerDisplayTime from '../src/components/MagicPlayerDisplayTime.vue'
@@ -23,7 +24,12 @@ const gc = {
   },
 }
 
-function createPlayer(id: PlayerId, options: Partial<MagicPlayerOptions> = {}) {
+// The state lives in the parent, so it outlives the player when `show` hides it
+function createPlayer(
+  id: PlayerId,
+  options: Partial<MagicPlayerOptions> = {},
+  show = ref(true)
+) {
   const opts = { src: VIDEO_SRC, preload: 'none' as const, ...options }
 
   return defineComponent({
@@ -35,16 +41,17 @@ function createPlayer(id: PlayerId, options: Partial<MagicPlayerOptions> = {}) {
     setup() {
       const api = useMagicPlayer(id)
       api.muted.value = true
-      return { ...api, opts }
+      return { ...api, opts, show }
     },
     template: `
       <div>
         <button data-test-id="${TestId.Play}" @click="videoApi.play()">Play</button>
         <button data-test-id="${TestId.Pause}" @click="videoApi.pause()">Pause</button>
         <button data-test-id="${TestId.Toggle}" @click="videoApi.togglePlay()">Toggle</button>
+        <button data-test-id="${TestId.PlaylistNext}" @click="next()">Next</button>
         <span data-test-id="${TestId.Playing}">{{ playing }}</span>
         <span data-test-id="${TestId.Paused}">{{ paused }}</span>
-        <div style="width: 320px">
+        <div v-if="show" style="width: 320px">
           <MagicPlayerProvider id="${id}" :options="opts">
             <MagicPlayerVideo />
             <MagicPlayerVideoControls :standalone="true" />
@@ -55,8 +62,36 @@ function createPlayer(id: PlayerId, options: Partial<MagicPlayerOptions> = {}) {
   })
 }
 
+function createAudioPlayer(
+  id: PlayerId,
+  options: Partial<MagicPlayerOptions> = {}
+) {
+  const opts = {
+    src: VIDEO_SRC,
+    mode: 'audio' as const,
+    preload: 'auto' as const,
+    ...options,
+  }
+
+  return defineComponent({
+    components: { MagicPlayerProvider, MagicPlayerAudio },
+    setup() {
+      return { opts }
+    },
+    template: `
+      <MagicPlayerProvider id="${id}" :options="opts">
+        <MagicPlayerAudio />
+      </MagicPlayerProvider>
+    `,
+  })
+}
+
 function getVideo() {
   return document.querySelector<HTMLVideoElement>('.magic-player-video')!
+}
+
+function getAudio() {
+  return document.querySelector<HTMLAudioElement>('.magic-player-audio')!
 }
 
 // Clicks without awaiting the browser, so no media event gets in between
@@ -225,6 +260,117 @@ describe('MagicPlayer - Playback', () => {
       await settle()
 
       expect(getVideo().paused).toBe(true)
+    })
+
+    it('a pause on the element itself outlasts window focus', async () => {
+      render(createPlayer(PlayerId.PbWindowNative), gc)
+      await page.getByTestId(TestId.Play).click()
+      await vi.waitFor(() => expect(getVideo().paused).toBe(false))
+
+      window.dispatchEvent(new Event('blur'))
+      await settle()
+      await getVideo().play()
+      getVideo().pause()
+      await settle()
+
+      window.dispatchEvent(new Event('focus'))
+      await settle()
+      expect(getVideo().paused).toBe(true)
+    })
+  })
+
+  describe('after a rejected play', () => {
+    it('togglePlay starts the video', async () => {
+      const onError = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const onRejection = vi.fn((event: Event) => event.preventDefault())
+      window.addEventListener('unhandledrejection', onRejection)
+      onTestFinished(() => {
+        window.removeEventListener('unhandledrejection', onRejection)
+        onError.mockRestore()
+      })
+      render(createPlayer(PlayerId.PbRejected), gc)
+      await page.getByTestId(TestId.Play).click()
+      await vi.waitFor(() => expect(getVideo().paused).toBe(false))
+      await page.getByTestId(TestId.Pause).click()
+
+      vi.spyOn(getVideo(), 'play').mockRejectedValueOnce(
+        new DOMException('Blocked', 'NotAllowedError')
+      )
+      await page.getByTestId(TestId.Play).click()
+      await vi.waitFor(() => expect(onRejection).toHaveBeenCalled())
+      await expect
+        .element(page.getByTestId(TestId.Paused))
+        .toHaveTextContent('true')
+
+      await page.getByTestId(TestId.Toggle).click()
+      await vi.waitFor(() => expect(getVideo().paused).toBe(false))
+    })
+  })
+
+  describe('after a remount', () => {
+    async function remountWhilePlaying(id: PlayerId) {
+      const show = ref(true)
+      render(createPlayer(id, {}, show), gc)
+      await page.getByTestId(TestId.Play).click()
+      await vi.waitFor(() => expect(getVideo().paused).toBe(false))
+
+      show.value = false
+      await settle()
+      show.value = true
+      await settle()
+    }
+
+    it('togglePlay starts the video', async () => {
+      await remountWhilePlaying(PlayerId.PbRemountToggle)
+
+      await page.getByTestId(TestId.Toggle).click()
+      await vi.waitFor(() => expect(getVideo().paused).toBe(false))
+    })
+
+    it('window blur and focus leave the video paused', async () => {
+      await remountWhilePlaying(PlayerId.PbRemountWindow)
+
+      window.dispatchEvent(new Event('blur'))
+      window.dispatchEvent(new Event('focus'))
+      await settle()
+
+      expect(getVideo().paused).toBe(true)
+      await expect
+        .element(page.getByTestId(TestId.Paused))
+        .toHaveTextContent('true')
+    })
+  })
+
+  describe('in a playlist', () => {
+    it('next() while buffering plays the next source', async () => {
+      render(
+        createPlayer(PlayerId.PbPlaylistBuffering, {
+          src: [VIDEO_SRC, `${VIDEO_SRC}?next`],
+          preload: 'metadata',
+        }),
+        gc
+      )
+      await startBuffering()
+
+      await page.getByTestId(TestId.PlaylistNext).click()
+      await vi.waitFor(() => expect(getVideo().paused).toBe(false), {
+        timeout: 5000,
+      })
+    })
+  })
+
+  describe('audio autoplay', () => {
+    it.each([
+      { id: PlayerId.PbAudioUnmanaged, playback: false as const },
+      { id: PlayerId.PbAudioWindow, playback: ['window' as const] },
+    ])('starts with playback=$playback', async ({ id, playback }) => {
+      render(createAudioPlayer(id, { autoplay: true, playback }))
+      // Muted, so the browser lets it start without a user gesture
+      getAudio().muted = true
+
+      await vi.waitFor(() => expect(getAudio().paused).toBe(false), {
+        timeout: 5000,
+      })
     })
   })
 
