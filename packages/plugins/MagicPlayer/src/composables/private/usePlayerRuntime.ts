@@ -69,6 +69,12 @@ export function usePlayerRuntime(args: UsePlayerRuntimeArgs) {
         try {
           if (hls) {
             hls.recoverMediaError()
+            // The recovery reloads the media element, which stops it without
+            // a pause event
+            if (state.playing && toValue(mediaRef)?.paused) {
+              state.playing = false
+              state.paused = true
+            }
             if (debug) {
               logWarning('HLS media error recovered')
             }
