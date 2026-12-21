@@ -579,7 +579,8 @@ describe('MagicPlayer - Playback', () => {
       }
     )
 
-    // WebKit loads no data with `metadata` either, which autoplay waits for
+    // Without the viewport, autoplay waits for the first data, which WebKit
+    // doesn't load with `metadata` either
     it.each([
       { id: PlayerId.PbAudioPreloadNone, preload: 'none' as const },
       { id: PlayerId.PbAudioPreloadMetadata, preload: 'metadata' as const },
@@ -602,6 +603,23 @@ describe('MagicPlayer - Playback', () => {
         },
         { timeout: 5000 }
       )
+    })
+
+    // It starts once in view, so there is nothing to load before
+    it('in view keeps its preload', async () => {
+      render(
+        createAudioPlayer(PlayerId.PbAudioPreloadViewport, {
+          autoplay: true,
+          playback: ['viewport'],
+          preload: 'none',
+          ...native,
+        })
+      )
+
+      await vi.waitFor(() => expect(getAudio().paused).toBe(false), {
+        timeout: 5000,
+      })
+      expect(getAudio().preload).toBe('none')
     })
 
     it.each([
@@ -633,6 +651,44 @@ describe('MagicPlayer - Playback', () => {
         expect(getAudio().paused).toBe(true)
       }
     )
+  })
+
+  describe('video autoplay', () => {
+    // Without the viewport, autoplay waits for the first data, which WebKit
+    // doesn't load with `metadata` either
+    it.each([
+      { id: PlayerId.PbVideoPreloadNone, preload: 'none' as const },
+      { id: PlayerId.PbVideoPreloadMetadata, preload: 'metadata' as const },
+    ])('starts with preload=$preload', async ({ id, preload }) => {
+      render(createPlayer(id, { autoplay: true, playback: false, preload }), gc)
+      await nextTick()
+      expect(getVideo().preload).toBe('auto')
+
+      await vi.waitFor(
+        () => {
+          expect(getVideo().paused).toBe(false)
+          expect(getVideo().currentTime).toBeGreaterThan(0)
+        },
+        { timeout: 5000 }
+      )
+    })
+
+    // It starts once in view, so there is nothing to load before
+    it('in view keeps its preload', async () => {
+      render(
+        createPlayer(PlayerId.PbVideoPreloadViewport, {
+          autoplay: true,
+          playback: ['viewport'],
+          preload: 'none',
+        }),
+        gc
+      )
+
+      await vi.waitFor(() => expect(getVideo().paused).toBe(false), {
+        timeout: 5000,
+      })
+      expect(getVideo().preload).toBe('none')
+    })
   })
 
   describe('in and out of view', () => {

@@ -4,7 +4,7 @@
     class="magic-player-video"
     playsinline
     disablePictureInPicture
-    :preload="injectedOptions.preload"
+    :preload="preload"
     :loop="sourceCount <= 1 && injectedOptions.loop"
     :muted="muted"
   />
@@ -86,7 +86,7 @@ const { mute, initializeFullscreen } = usePlayerVideoApi({
   playerRef: injectedPlayerRef,
 })
 
-usePlayerPlayback({
+const { preload } = usePlayerPlayback({
   id: injectedInstanceId,
   target: elRef,
   options: injectedOptions,

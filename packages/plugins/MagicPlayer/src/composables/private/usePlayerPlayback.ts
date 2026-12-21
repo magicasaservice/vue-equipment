@@ -1,4 +1,4 @@
-import { shallowRef, toRefs, toValue, watch } from 'vue'
+import { computed, shallowRef, toRefs, toValue, watch } from 'vue'
 import {
   defaultWindow,
   useElementVisibility,
@@ -31,6 +31,12 @@ export function usePlayerPlayback(args: UsePlayerPlaybackArgs) {
   const manageViewport =
     Array.isArray(playback) && playback.includes('viewport')
   const manageWindow = Array.isArray(playback) && playback.includes('window')
+
+  // Without the viewport, autoplay waits for the first data, which
+  // `preload: 'none'` never loads, and in WebKit neither does `metadata`
+  const preload = computed(() =>
+    options.autoplay && !manageViewport ? 'auto' : options.preload
+  )
 
   // Set while the player has paused itself, so it only resumes its own pauses
   const wasPlaying = shallowRef(false)
@@ -101,6 +107,8 @@ export function usePlayerPlayback(args: UsePlayerPlaybackArgs) {
       { once: true }
     )
   }
+
+  return { preload }
 }
 
 export type UsePlayerPlaybackReturn = ReturnType<typeof usePlayerPlayback>
