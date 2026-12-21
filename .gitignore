@@ -47,7 +47,8 @@ packages/metadata/index.json
 .maas
 
 # ai
-.claude
+.claude/*
+!.claude/settings.json
 .agents
 skills-lock.json
 
