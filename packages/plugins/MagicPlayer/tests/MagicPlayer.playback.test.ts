@@ -124,6 +124,14 @@ async function moveIntoView() {
   await settle()
 }
 
+// Pausing a video that is still starting aborts its play request. The player
+// passes that on as an unhandled rejection, which would fail the run.
+window.addEventListener('unhandledrejection', (event) => {
+  if (event.reason?.errorCode === 'play_promise_aborted') {
+    event.preventDefault()
+  }
+})
+
 describe('MagicPlayer - Playback', () => {
   describe('while buffering', () => {
     it('pause stops the video', async () => {
@@ -212,21 +220,26 @@ describe('MagicPlayer - Playback', () => {
         .toHaveTextContent('false')
     })
 
-    it('pausing a video that is still starting is no error', async () => {
-      const onError = vi.spyOn(console, 'error')
-      const onRejection = vi.fn((event: Event) => event.preventDefault())
+    it('pausing a video that is still starting reports the aborted request', async () => {
+      const onError = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const onRejection = vi.fn((event: PromiseRejectionEvent) =>
+        event.preventDefault()
+      )
       window.addEventListener('unhandledrejection', onRejection)
+      onTestFinished(() => {
+        window.removeEventListener('unhandledrejection', onRejection)
+        onError.mockRestore()
+      })
       render(createPlayer(PlayerId.PbAborted), gc)
 
       clickNow(TestId.Play)
       await nextTick()
       clickNow(TestId.Pause)
-      await settle()
-      window.removeEventListener('unhandledrejection', onRejection)
 
-      expect(onError).not.toHaveBeenCalled()
-      expect(onRejection).not.toHaveBeenCalled()
-      onError.mockRestore()
+      await vi.waitFor(() => expect(onRejection).toHaveBeenCalled())
+      expect(onRejection.mock.calls[0]?.[0].reason.errorCode).toBe(
+        'play_promise_aborted'
+      )
     })
   })
 

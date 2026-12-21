@@ -46,6 +46,10 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
     let errorCode = 'play_promise_rejected'
 
     switch (originalError.name) {
+      case 'AbortError':
+        message = 'The play() request was aborted'
+        errorCode = 'play_promise_aborted'
+        break
       case 'NotAllowedError':
         message = 'Autoplay was prevented, user interaction required'
         errorCode = 'play_promise_not_allowed'
@@ -88,20 +92,21 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
   // Private functions
   function requestPlay(el: HTMLMediaElement) {
     el.play()?.catch((error) => {
-      // A pause or a new source aborts a request that is still pending. That is
-      // no error, and by now the next request might be on its way.
+      // A pause or a new source aborts a request that is still pending. By now
+      // the next request might be on its way, so only a paused element resets
+      // the state.
       if (error.name === 'AbortError') {
         if (el.paused) {
           playing.value = false
         }
-        return
+      } else {
+        // Reset state if play was rejected
+        playing.value = false
+        if (el.paused) {
+          paused.value = true
+        }
       }
 
-      // Reset state if play was rejected
-      playing.value = false
-      if (el.paused) {
-        paused.value = true
-      }
       handlePlayPromiseError(error)
     })
   }

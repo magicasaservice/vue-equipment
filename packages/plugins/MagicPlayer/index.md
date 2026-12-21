@@ -519,6 +519,11 @@ rows:
         label: Play promise was rejected
   - items:
       - label: usePlayerMediaApi
+      - label: play_promise_aborted
+      - plaintext: true
+        label: The play() request was aborted
+  - items:
+      - label: usePlayerMediaApi
       - label: play_promise_not_allowed
       - plaintext: true
         label: Autoplay was prevented, user interaction required
@@ -579,6 +584,20 @@ rows:
         label: Player initialization failed
 ---
 ::
+
+## Caveats
+
+The browser rejects a `play()` request that is still pending when the media is paused or its source changes. MagicPlayer passes this on as a `play_promise_aborted` error, which arrives at the window as an unhandled rejection.
+
+If your app pauses right after playing, for example a preview that plays on hover, prevent the event’s default to ignore the error. MagicPlayer logs its message to the console either way.
+
+```ts
+window.addEventListener('unhandledrejection', (event) => {
+  if (event.reason?.errorCode === 'play_promise_aborted') {
+    event.preventDefault()
+  }
+})
+```
 
 ## Examples
 
