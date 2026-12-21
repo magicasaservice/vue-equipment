@@ -1,5 +1,9 @@
 <template>
-  <audio ref="el" class="magic-player-audio" />
+  <audio
+    ref="el"
+    class="magic-player-audio"
+    :preload="injectedOptions.preload"
+  />
 </template>
 
 <script lang="ts" setup>

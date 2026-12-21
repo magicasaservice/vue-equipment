@@ -187,6 +187,16 @@ describe('MagicPlayer - Rendering', () => {
       expect(audio).not.toBeNull()
       expect(audio.tagName).toBe('AUDIO')
     })
+
+    it('audio has correct preload attribute', async () => {
+      render(createAudioPlayer(PlayerId.RenderAudioPreload), gc)
+      await nextTick()
+
+      const audio = document.querySelector<HTMLAudioElement>(
+        '.magic-player-audio'
+      )
+      expect(audio!.preload).toBe('none')
+    })
   })
 
   describe('overlay', () => {

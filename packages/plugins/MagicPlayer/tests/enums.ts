@@ -128,6 +128,7 @@ export enum PlayerId {
   RenderVideoInline = 'render-video-inline',
   RenderVideoPreload = 'render-video-preload',
   RenderAudioEl = 'render-audio-el',
+  RenderAudioPreload = 'render-audio-preload',
   RenderOverlay = 'render-overlay',
   RenderOverlayAttrs = 'render-overlay-attrs',
   RenderPoster = 'render-poster',
