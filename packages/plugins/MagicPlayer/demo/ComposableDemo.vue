@@ -13,14 +13,12 @@
       </magic-player-provider>
     </div>
     <div class="flex gap-4">
-      <m-button @click="playerApi.videoApi.togglePlay()">
-        Toggle Play
-      </m-button>
+      <m-button @click="videoApi.togglePlay()">Toggle Play</m-button>
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
 import { useMagicPlayer } from '@maas/vue-equipment/plugins/MagicPlayer'
-const playerApi = useMagicPlayer('magic-player-composable-demo')
+const { videoApi } = useMagicPlayer('magic-player-composable-demo')
 </script>

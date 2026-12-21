@@ -24,7 +24,7 @@ MagicPlayer is a collection of components made to build a flexible, streaming re
 </template>
 
 <script>
-const { playerApi } = useMagicPlayer('your-player-id')
+const { videoApi } = useMagicPlayer('your-player-id')
 </script>
 
 <style>
@@ -74,12 +74,14 @@ In order to interact with the player from anywhere within your app, we provide a
 ```js
 import { useMagicPlayer } from '@maas/vue-equipment/plugins/MagicPlayer'
 
-const { playerApi } = useMagicPlayer('your-player-id')
+const { videoApi } = useMagicPlayer('your-player-id')
 
 function handleClick() {
-  playerApi.play()
+  videoApi.play()
 }
 ```
+
+If the player runs in audio mode, use `audioApi` instead.
 
 ::tip
 If you have installed the component as a Nuxt module, the composable will be auto-imported and is automatically available in your Nuxt app.
