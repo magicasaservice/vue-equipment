@@ -1,38 +1,91 @@
-import { beforeEach, describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
+import { page } from 'vitest/browser'
 import { defineComponent, nextTick } from 'vue'
 import MagicPlayerProvider from '../src/components/MagicPlayerProvider.vue'
 import MagicPlayerVideo from '../src/components/MagicPlayerVideo.vue'
 import MagicPlayerOverlay from '../src/components/MagicPlayerOverlay.vue'
 import { useMagicPlayer } from '../src/composables/useMagicPlayer'
-import { PlayerId } from './enums'
+import { PlayerId, TestId } from './enums'
 
-import type Hls from 'hls.js'
-import type { ErrorData, Events } from 'hls.js'
+const HLS_SRC =
+  'https://stream.mux.com/kj7uNjRztuyNotBkAI55oUeVKSSN1C4ONrIYuYcRKxo.m3u8'
 
-// Never requested, loadSource() is stubbed below
-const HLS_SRCS = [
-  'https://example.com/first.m3u8',
-  'https://example.com/second.m3u8',
-]
+// Holds no playlist, so hls.js gives up on it right away
+const BROKEN_SRC = 'data:application/vnd.apple.mpegurl,'
 
-// Holds hls.js back until a test lets it arrive
-const download = vi.hoisted(() => {
-  let finish = () => {}
-  const finished = new Promise<void>((resolve) => (finish = resolve))
-  return { finish, finished }
-})
+// Every test streams from its own urls, which tells its requests apart
+function getSources(id: PlayerId) {
+  return [`${HLS_SRC}?${id}`, `${HLS_SRC}?${id}-next`]
+}
 
-vi.mock('hls.js', async (importOriginal) => {
-  const original = await importOriginal<typeof import('hls.js')>()
-  vi.spyOn(original.default.prototype, 'loadSource').mockReturnValue()
-  vi.spyOn(original.default.prototype, 'attachMedia').mockReturnValue()
+function createPlayer(id: PlayerId, src = getSources(id)) {
+  return defineComponent({
+    components: { MagicPlayerProvider, MagicPlayerVideo, MagicPlayerOverlay },
+    setup() {
+      const api = useMagicPlayer(id)
+      // Muted, so the browser lets it start without a user gesture
+      api.muted.value = true
+      return { ...api, opts: { src, srcType: 'hls' as const } }
+    },
+    template: `
+      <div style="width: 320px">
+        <button data-test-id="${TestId.Play}" @click="videoApi.play()">Play</button>
+        <button data-test-id="${TestId.PlaylistNext}" @click="next()">Next</button>
+        <span data-test-id="${TestId.Playing}">{{ playing }}</span>
+        <span data-test-id="${TestId.Paused}">{{ paused }}</span>
+        <span data-test-id="${TestId.Skipping}">{{ skipping }}</span>
+        <MagicPlayerProvider id="${id}" :options="opts">
+          <MagicPlayerVideo />
+          <MagicPlayerOverlay />
+        </MagicPlayerProvider>
+      </div>
+    `,
+  })
+}
 
-  await download.finished
-  return original
-})
+function getVideo() {
+  return document.querySelector<HTMLVideoElement>('.magic-player-video')!
+}
 
-// Unmounting a video that is still starting aborts its play request. The player
+function getOverlayButton() {
+  return document.querySelector('.magic-player-overlay__button')
+}
+
+// Clicks without awaiting the browser, so hls.js is still on its way
+function clickNow(testId: TestId) {
+  document
+    .querySelector<HTMLButtonElement>(`[data-test-id="${testId}"]`)!
+    .click()
+}
+
+function requested(url: string) {
+  return performance.getEntriesByName(url).length > 0
+}
+
+function settle() {
+  return new Promise((resolve) => setTimeout(resolve, 300))
+}
+
+// hls.js has arrived and handed its stream to the video
+async function attached() {
+  await vi.waitFor(() =>
+    expect(getVideo().networkState).not.toBe(HTMLMediaElement.NETWORK_EMPTY)
+  )
+  await settle()
+}
+
+async function playing() {
+  await vi.waitFor(
+    () => {
+      expect(getVideo().paused).toBe(false)
+      expect(getVideo().currentTime).toBeGreaterThan(0)
+    },
+    { timeout: 10000 }
+  )
+}
+
+// Skipping a video that is still starting aborts its play request. The player
 // passes that on as an unhandled rejection, which would fail the run.
 window.addEventListener('unhandledrejection', (event) => {
   if (event.reason?.errorCode === 'play_promise_aborted') {
@@ -40,109 +93,88 @@ window.addEventListener('unhandledrejection', (event) => {
   }
 })
 
-function renderPlayer(id: PlayerId) {
-  let api: ReturnType<typeof useMagicPlayer> | undefined
-
-  const wrapper = defineComponent({
-    components: { MagicPlayerProvider, MagicPlayerVideo, MagicPlayerOverlay },
-    setup() {
-      api = useMagicPlayer(id)
-      // Muted, so the browser lets it start without a user gesture
-      api.muted.value = true
-      return { id, opts: { src: HLS_SRCS, srcType: 'hls' as const } }
-    },
-    template: `
-      <MagicPlayerProvider :id="id" :options="opts">
-        <MagicPlayerVideo />
-        <MagicPlayerOverlay />
-      </MagicPlayerProvider>
-    `,
-  })
-
-  const screen = render(wrapper)
-  return { api: api!, screen }
-}
-
-async function finishDownload() {
-  download.finish()
-  const { default: Hls } = await import('hls.js')
-  // Lets the player continue after its own import
-  await new Promise((resolve) => setTimeout(resolve, 100))
-  return vi.mocked(Hls.prototype)
-}
-
 describe('MagicPlayer - HLS', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
-
   describe('while hls.js is downloading', () => {
-    it('next() only attaches the next source', async () => {
-      const { api } = renderPlayer(PlayerId.HlsSkipEarly)
-      api.next()
+    it('next() only requests the next stream', async () => {
+      const [first, next] = getSources(PlayerId.HlsSkipEarly)
+      render(createPlayer(PlayerId.HlsSkipEarly))
+      clickNow(TestId.PlaylistNext)
 
-      const { loadSource, attachMedia } = await finishDownload()
-      expect(loadSource.mock.calls).toEqual([[HLS_SRCS[1]]])
-      expect(attachMedia).toHaveBeenCalledTimes(1)
-    })
+      await vi.waitFor(() => expect(requested(next)).toBe(true), {
+        timeout: 10000,
+      })
+      await settle()
+      expect(requested(first)).toBe(false)
+    }, 15000)
 
-    it('next() right after play is no pause', async () => {
-      const { api } = renderPlayer(PlayerId.HlsPlaySkipEarly)
-      api.videoApi.play()
+    it('next() right after play plays the next stream', async () => {
+      const [, next] = getSources(PlayerId.HlsPlaySkipEarly)
+      render(createPlayer(PlayerId.HlsPlaySkipEarly))
+      clickNow(TestId.Play)
       await nextTick()
+      clickNow(TestId.PlaylistNext)
 
-      api.next()
-      await finishDownload()
-      expect(api.paused.value).toBe(false)
-    })
+      await playing()
+      expect(requested(next)).toBe(true)
+      await expect
+        .element(page.getByTestId(TestId.Paused))
+        .toHaveTextContent('false')
+    }, 15000)
 
     it('unmounting attaches nothing', async () => {
-      const { screen } = renderPlayer(PlayerId.HlsUnmountEarly)
+      const screen = render(createPlayer(PlayerId.HlsUnmountEarly))
+      const video = getVideo()
       screen.unmount()
 
-      const { attachMedia } = await finishDownload()
-      expect(attachMedia).not.toHaveBeenCalled()
+      await import('hls.js')
+      await settle()
+      expect(video.networkState).toBe(HTMLMediaElement.NETWORK_EMPTY)
     })
   })
 
-  it.each([
-    { type: 'networkError', details: 'manifestLoadError' },
-    { type: 'mediaError', details: 'manifestIncompatibleCodecsError' },
-    { type: 'otherError', details: 'internalException' },
-  ])('a track that fails with a $type stops the skip', async (data) => {
-    const { api } = renderPlayer(PlayerId.HlsSkipFailed)
-    api.videoApi.play()
-    await nextTick()
-    api.next()
-    const { loadSource } = await finishDownload()
-    expect(api.skipping.value).toBe(true)
-    expect(api.playing.value).toBe(true)
+  describe('in a playlist', () => {
+    it('next() while playing plays the next stream', async () => {
+      const [, next] = getSources(PlayerId.HlsSkipPlaying)
+      render(createPlayer(PlayerId.HlsSkipPlaying))
+      await attached()
+      await page.getByTestId(TestId.Play).click()
+      await playing()
 
-    const hls = loadSource.mock.contexts.at(-1) as Hls
-    const error = new Error(data.details)
-    hls.trigger('hlsError' as Events.ERROR, {
-      ...(data as Pick<ErrorData, 'type' | 'details'>),
-      fatal: true,
-      error,
+      await page.getByTestId(TestId.PlaylistNext).click()
+      await vi.waitFor(() => expect(requested(next)).toBe(true), {
+        timeout: 10000,
+      })
+      await playing()
+    }, 30000)
+
+    it('next() on a paused player keeps the play button', async () => {
+      render(createPlayer(PlayerId.HlsSkipPaused))
+      await attached()
+
+      await page.getByTestId(TestId.PlaylistNext).click()
+      await settle()
+      // Nothing loads before the user plays it
+      await expect
+        .element(page.getByTestId(TestId.Skipping))
+        .toHaveTextContent('true')
+      expect(getOverlayButton()).not.toBeNull()
     })
-    await nextTick()
-    expect(api.skipping.value).toBe(false)
-    expect(api.playing.value).toBe(false)
-    expect(
-      document.querySelector('.magic-player-overlay__button')
-    ).not.toBeNull()
-  })
 
-  it('next() on a paused player keeps the play button', async () => {
-    const { api } = renderPlayer(PlayerId.HlsSkipPaused)
-    await finishDownload()
+    it('a stream that fails to load stops the skip', async () => {
+      const [first] = getSources(PlayerId.HlsSkipFailed)
+      render(createPlayer(PlayerId.HlsSkipFailed, [first, BROKEN_SRC]))
+      await attached()
+      await page.getByTestId(TestId.Play).click()
+      await playing()
 
-    api.next()
-    await finishDownload()
-    // Nothing loads before the user plays it
-    expect(api.loaded.value).toBe(false)
-    expect(
-      document.querySelector('.magic-player-overlay__button')
-    ).not.toBeNull()
+      await page.getByTestId(TestId.PlaylistNext).click()
+      await expect
+        .element(page.getByTestId(TestId.Playing))
+        .toHaveTextContent('false')
+      await expect
+        .element(page.getByTestId(TestId.Skipping))
+        .toHaveTextContent('false')
+      expect(getOverlayButton()).not.toBeNull()
+    }, 30000)
   })
 })

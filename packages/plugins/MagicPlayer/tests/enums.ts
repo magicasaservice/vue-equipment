@@ -104,6 +104,7 @@ export enum PlayerId {
   HlsSkipEarly = 'hls-skip-early',
   HlsUnmountEarly = 'hls-unmount-early',
   HlsPlaySkipEarly = 'hls-play-skip-early',
+  HlsSkipPlaying = 'hls-skip-playing',
   HlsSkipPaused = 'hls-skip-paused',
   HlsSkipFailed = 'hls-skip-failed',
   PlApiShape = 'pl-api-shape',
