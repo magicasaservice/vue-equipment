@@ -13,11 +13,14 @@ export function usePlayerPlaylistApi(args: UsePlayerPlaylistApiArgs) {
   const { initializeState } = usePlayerState(toValue(id))
   const state = initializeState()
 
+  function hasNext() {
+    const { loop, playlistCount, playlistIndex } = state
+    return playlistCount > 1 && (loop || playlistIndex < playlistCount - 1)
+  }
+
   function next() {
-    if (state.playlistIndex < state.playlistCount - 1) {
-      state.playlistIndex++
-    } else if (state.loop) {
-      state.playlistIndex = 0
+    if (hasNext()) {
+      state.playlistIndex = (state.playlistIndex + 1) % state.playlistCount
     }
   }
 
@@ -35,7 +38,7 @@ export function usePlayerPlaylistApi(args: UsePlayerPlaylistApiArgs) {
     }
   }
 
-  return { next, prev, goTo }
+  return { hasNext, next, prev, goTo }
 }
 
 export type UsePlayerPlaylistApiReturn = ReturnType<typeof usePlayerPlaylistApi>

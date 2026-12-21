@@ -1,6 +1,7 @@
 import { onScopeDispose, toRefs, toValue, unref, watch } from 'vue'
 import { useEventListener, watchIgnorable } from '@vueuse/core'
 import { useMagicError } from '@maas/vue-equipment/plugins/MagicError'
+import { usePlayerPlaylistApi } from './usePlayerPlaylistApi'
 import { usePlayerState } from './usePlayerState'
 
 import type { MaybeRef, Ref } from 'vue'
@@ -18,6 +19,8 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
     prefix: 'MagicPlayer',
     source: 'usePlayerMediaApi',
   })
+
+  const { hasNext } = usePlayerPlaylistApi({ id })
 
   const { initializeState } = usePlayerState(toValue(id))
   const state = initializeState()
@@ -113,11 +116,6 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
 
       handlePlayPromiseError(error)
     })
-  }
-
-  function hasNextTrack() {
-    const { loop, playlistCount, playlistIndex } = state
-    return playlistCount > 1 && (loop || playlistIndex < playlistCount - 1)
   }
 
   function timeRangeToArray(timeRanges: TimeRanges) {
@@ -268,7 +266,7 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
     }
 
     // The browser pauses a track that ends, but the playlist goes on
-    if (el.ended && hasNextTrack()) {
+    if (el.ended && hasNext()) {
       return
     }
 
