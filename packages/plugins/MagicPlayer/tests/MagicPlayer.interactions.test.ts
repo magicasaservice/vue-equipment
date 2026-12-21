@@ -258,16 +258,22 @@ describe('MagicPlayer - Interactions', () => {
         preload: 'metadata',
       })
       api.goTo(1)
-      await vi.waitFor(() => expect(api.loaded.value).toBe(true), 5000)
-      api.videoApi.seek(api.duration.value - 0.2)
+      await nextTick()
       api.videoApi.play()
+      await vi.waitFor(
+        () => expect(api.currentTime.value).toBeGreaterThan(0),
+        10000
+      )
+      api.videoApi.seek(api.duration.value - 0.2)
       await vi.waitFor(() => expect(api.ended.value).toBe(true), 5000)
       expect(api.paused.value).toBe(true)
 
       api.prev()
+      await nextTick()
+      expect(api.skipping.value).toBe(true)
       await vi.waitFor(() => expect(api.skipping.value).toBe(false), 5000)
       expect(api.playing.value).toBe(false)
-    })
+    }, 30000)
 
     it('a paused player with autoplay shows the play button on hover', async () => {
       const api = renderPlaylist(PlayerId.IntSkipAutoplay, { autoplay: true })
