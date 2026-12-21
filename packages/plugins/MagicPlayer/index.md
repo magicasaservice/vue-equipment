@@ -587,6 +587,8 @@ rows:
 
 ## Caveats
 
+A player’s state is kept for as long as a component calls `useMagicPlayer` with its id. If the player unmounts and mounts again in the meantime, it continues at the same position and resumes playing if it was playing.
+
 The browser rejects a `play()` request that is still pending when the media is paused or its source changes. MagicPlayer passes this on as a `play_promise_aborted` error, which arrives at the window as an unhandled rejection.
 
 If your app pauses right after playing, for example a preview that plays on hover, prevent the event’s default to ignore the error. MagicPlayer logs its message to the console either way.

@@ -11,6 +11,7 @@ import MagicPlayerDisplayTime from '../src/components/MagicPlayerDisplayTime.vue
 import { useMagicPlayer } from '../src/composables/useMagicPlayer'
 import { PlayerId, TestId } from './enums'
 
+import type { Ref } from 'vue'
 import type { MagicPlayerOptions } from '../src/types'
 
 const VIDEO_SRC =
@@ -328,36 +329,65 @@ describe('MagicPlayer - Playback', () => {
   })
 
   describe('after a remount', () => {
-    async function remountWhilePlaying(id: PlayerId) {
-      const show = ref(true)
-      render(createPlayer(id, {}, show), gc)
+    async function playFor(seconds: number) {
       await page.getByTestId(TestId.Play).click()
-      await vi.waitFor(() => expect(getVideo().paused).toBe(false))
+      await vi.waitFor(
+        () => expect(getVideo().currentTime).toBeGreaterThan(seconds),
+        { timeout: 10000 }
+      )
+    }
 
+    async function remount(show: Ref<boolean>) {
       show.value = false
       await settle()
       show.value = true
-      await settle()
+      await nextTick()
     }
 
-    it('togglePlay starts the video', async () => {
-      await remountWhilePlaying(PlayerId.PbRemountToggle)
+    it('a playing video plays on where it left off', async () => {
+      const show = ref(true)
+      render(createPlayer(PlayerId.PbRemountPlaying, {}, show), gc)
+      await playFor(1)
+      const left = getVideo().currentTime
 
-      await page.getByTestId(TestId.Toggle).click()
+      await remount(show)
+
       await vi.waitFor(() => expect(getVideo().paused).toBe(false))
+      expect(getVideo().currentTime).toBeGreaterThan(left - 0.5)
     })
 
-    it('window blur and focus leave the video paused', async () => {
-      await remountWhilePlaying(PlayerId.PbRemountWindow)
+    it('a paused video stays paused where it left off', async () => {
+      const show = ref(true)
+      render(createPlayer(PlayerId.PbRemountPaused, {}, show), gc)
+      await playFor(1)
+      await page.getByTestId(TestId.Pause).click()
+      await settle()
+      const left = getVideo().currentTime
 
-      window.dispatchEvent(new Event('blur'))
-      window.dispatchEvent(new Event('focus'))
+      await remount(show)
       await settle()
 
       expect(getVideo().paused).toBe(true)
-      await expect
-        .element(page.getByTestId(TestId.Paused))
-        .toHaveTextContent('true')
+      expect(getVideo().currentTime).toBeCloseTo(left, 1)
+    })
+
+    it('a volume set before mount applies', async () => {
+      const player = defineComponent({
+        components: { MagicPlayerProvider, MagicPlayerVideo },
+        setup() {
+          const { volume } = useMagicPlayer(PlayerId.PbMountVolume)
+          volume.value = 0.5
+        },
+        template: `
+          <MagicPlayerProvider id="${PlayerId.PbMountVolume}" :options="{ src: '${VIDEO_SRC}', preload: 'none' }">
+            <MagicPlayerVideo />
+          </MagicPlayerProvider>
+        `,
+      })
+      render(player)
+      await nextTick()
+
+      expect(getVideo().volume).toBe(0.5)
     })
   })
 

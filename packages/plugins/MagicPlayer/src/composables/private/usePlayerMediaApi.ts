@@ -89,6 +89,11 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
 
   // Private functions
   function requestPlay(el: HTMLMediaElement) {
+    // Each further request on a starting element could be aborted on its own
+    if (!el.paused && !el.ended) {
+      return
+    }
+
     el.play()?.catch((error) => {
       // A pause or a new source aborts a request that is still pending. By now
       // the next request might be on its way, so only a paused element resets
@@ -139,17 +144,25 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
     }
   })
 
-  if (toValue(mediaRef)) {
-    watch([mediaRef], () => {
-      const el = toValue(mediaRef)
-
-      if (el) {
-        el.volume = volume.value
-        el.muted = muted.value
-        el.playbackRate = rate.value
+  // A state shared through useMagicPlayer outlives the element, so a new
+  // element takes over where the last one left off
+  watch(
+    () => toValue(mediaRef),
+    (el) => {
+      if (!el) {
+        return
       }
-    })
-  }
+
+      el.volume = volume.value
+      el.muted = muted.value
+      el.playbackRate = rate.value
+      el.currentTime = currentTime.value
+
+      if (playing.value) {
+        requestPlay(el)
+      }
+    }
+  )
 
   watch(loaded, () => {
     if (playing.value) {
@@ -341,11 +354,13 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
     cancelVolumechange()
     cancelError()
 
-    // The element is gone, but a shared state outlives it
-    if (playing.value) {
-      playing.value = false
-      paused.value = true
-    }
+    // What the element had loaded is gone with it. A shared state keeps the
+    // rest for the next element.
+    loaded.value = false
+    waiting.value = false
+    seeking.value = false
+    stalled.value = false
+    buffered.value = []
   }, true)
 }
 
