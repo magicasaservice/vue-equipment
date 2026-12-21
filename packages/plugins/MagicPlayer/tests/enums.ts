@@ -94,6 +94,8 @@ export enum PlayerId {
   PbAudioHlsUnmanaged = 'pb-audio-hls-unmanaged',
   PbAudioHlsWindow = 'pb-audio-hls-window',
   PbAudioPauseEarly = 'pb-audio-pause-early',
+  PbAudioPreloadNone = 'pb-audio-preload-none',
+  PbAudioPreloadMetadata = 'pb-audio-preload-metadata',
   PbAudioHlsPauseEarly = 'pb-audio-hls-pause-early',
   PbDragBuffering = 'pb-drag-buffering',
   PbHlsEarly = 'pb-hls-early',

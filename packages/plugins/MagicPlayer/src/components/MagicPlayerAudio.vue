@@ -1,13 +1,9 @@
 <template>
-  <audio
-    ref="el"
-    class="magic-player-audio"
-    :preload="injectedOptions.preload"
-  />
+  <audio ref="el" class="magic-player-audio" :preload="preload" />
 </template>
 
 <script lang="ts" setup>
-import { inject, onMounted, useTemplateRef } from 'vue'
+import { computed, inject, onMounted, useTemplateRef } from 'vue'
 import { useMagicError } from '@maas/vue-equipment/plugins/MagicError'
 import { usePlayerMediaApi } from '../composables/private/usePlayerMediaApi'
 import { usePlayerPlayback } from '../composables/private/usePlayerPlayback'
@@ -43,6 +39,12 @@ magicError.assert(injectedOptions, {
 })
 
 const elRef = useTemplateRef('el')
+
+// Autoplay can wait for the first data, which `preload: 'none'` never loads,
+// and in WebKit neither does `metadata`
+const preload = computed(() =>
+  injectedOptions.autoplay ? 'auto' : injectedOptions.preload
+)
 
 const { initialize } = usePlayerRuntime({
   id: injectedInstanceId,

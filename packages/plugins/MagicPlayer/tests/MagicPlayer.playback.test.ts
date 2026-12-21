@@ -579,6 +579,31 @@ describe('MagicPlayer - Playback', () => {
       }
     )
 
+    // WebKit loads no data with `metadata` either, which autoplay waits for
+    it.each([
+      { id: PlayerId.PbAudioPreloadNone, preload: 'none' as const },
+      { id: PlayerId.PbAudioPreloadMetadata, preload: 'metadata' as const },
+    ])('starts audio with preload=$preload', async ({ id, preload }) => {
+      render(
+        createAudioPlayer(id, {
+          autoplay: true,
+          playback: false,
+          preload,
+          ...native,
+        })
+      )
+      await nextTick()
+      expect(getAudio().preload).toBe('auto')
+
+      await vi.waitFor(
+        () => {
+          expect(getAudio().paused).toBe(false)
+          expect(getAudio().currentTime).toBeGreaterThan(0)
+        },
+        { timeout: 5000 }
+      )
+    })
+
     it.each([
       { id: PlayerId.PbAudioPauseEarly, ...native },
       { id: PlayerId.PbAudioHlsPauseEarly, ...hls },
