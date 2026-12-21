@@ -132,6 +132,16 @@ describe('MagicPlayer - HLS', () => {
     })
   })
 
+  it('play() while the stream attaches starts the video', async () => {
+    // Loaded already, as for any second player, so the stream attaches at once
+    await import('hls.js')
+    render(createPlayer(PlayerId.HlsPlayEarly))
+    await nextTick()
+    clickNow(TestId.Play)
+
+    await playing()
+  }, 15000)
+
   describe('in a playlist', () => {
     it('next() while playing plays the next stream', async () => {
       const [, next] = getSources(PlayerId.HlsSkipPlaying)

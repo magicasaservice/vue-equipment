@@ -35,7 +35,6 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
     playing,
     rate,
     seeking,
-    skipping,
     stalled,
     started,
     volume,
@@ -99,15 +98,9 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
     }
 
     el.play()?.catch((error) => {
-      // A pause or a new source aborts a request that is still pending. By now
-      // the next request might be on its way, so only a paused element resets
-      // the state. A skip goes on with the next source.
-      if (error.name === 'AbortError') {
-        if (el.paused && !skipping.value) {
-          playing.value = false
-        }
-      } else {
-        // Reset state if play was rejected
+      // A pause or a new source aborts a request that is still pending. The
+      // pause has reset the state itself, the new source plays on.
+      if (error.name !== 'AbortError') {
         playing.value = false
         if (el.paused) {
           paused.value = true
