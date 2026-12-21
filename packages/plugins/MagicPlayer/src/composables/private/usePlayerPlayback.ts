@@ -93,7 +93,8 @@ export function usePlayerPlayback(args: UsePlayerPlaybackArgs) {
     watch(
       loaded,
       (value) => {
-        if (value) {
+        // A pause before the media has loaded takes precedence
+        if (value && !paused.value) {
           autoplay()
         }
       },

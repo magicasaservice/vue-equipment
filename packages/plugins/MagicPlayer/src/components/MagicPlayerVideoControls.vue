@@ -31,7 +31,7 @@
         </div>
         <div ref="bar" class="magic-player-video-controls__bar--inner">
           <div class="magic-player-video-controls__item -shrink-0">
-            <button v-if="paused || !started" @click="play">
+            <button v-if="!playing" @click="play">
               <slot name="playIcon">
                 <icon-play />
               </slot>
@@ -192,7 +192,7 @@ const visible = computed(() => {
     case playing.value && idle.value:
     case playing.value && !mouseEntered.value && !controlsMouseEntered.value:
 
-    case injectedOptions?.autoplay && !started.value:
+    case injectedOptions?.autoplay && !started.value && !paused.value:
     case injectedOptions?.autoplay && !mouseEntered.value:
     case injectedOptions?.autoplay && !mouseEntered.value && !touched.value:
       return false

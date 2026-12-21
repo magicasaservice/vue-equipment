@@ -117,10 +117,12 @@ const { idle } = useIdle(injectedOptions?.threshold?.idle)
 
 const isVisible = computed(() => {
   switch (true) {
-    case skipping.value:
+    // Only while the next track goes on by itself, a paused one needs the button
+    case skipping.value && playing.value:
     case playing.value && idle.value:
     case playing.value && !mouseEntered.value:
-    case injectedOptions?.autoplay && (!started.value || !mouseEntered.value):
+    case injectedOptions?.autoplay && !started.value && !paused.value:
+    case injectedOptions?.autoplay && !mouseEntered.value:
       return false
     default:
       return true

@@ -32,6 +32,7 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
     playing,
     rate,
     seeking,
+    skipping,
     stalled,
     started,
     volume,
@@ -97,9 +98,9 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
     el.play()?.catch((error) => {
       // A pause or a new source aborts a request that is still pending. By now
       // the next request might be on its way, so only a paused element resets
-      // the state.
+      // the state. A skip goes on with the next source.
       if (error.name === 'AbortError') {
-        if (el.paused) {
+        if (el.paused && !skipping.value) {
           playing.value = false
         }
       } else {
@@ -112,6 +113,11 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
 
       handlePlayPromiseError(error)
     })
+  }
+
+  function hasNextTrack() {
+    const { loop, playlistCount, playlistIndex } = state
+    return playlistCount > 1 && (loop || playlistIndex < playlistCount - 1)
   }
 
   function timeRangeToArray(timeRanges: TimeRanges) {
@@ -164,8 +170,8 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
     }
   )
 
-  watch(loaded, () => {
-    if (playing.value) {
+  watch(loaded, (value) => {
+    if (value && playing.value) {
       const el = toValue(mediaRef)
       if (el) {
         requestPlay(el)
@@ -255,7 +261,14 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
   // Both events arrive late: when the media element has moved on by then, they
   // are outdated and would revert the latest play or pause
   function pauseCallback() {
-    if (!toValue(mediaRef)?.paused) {
+    const el = toValue(mediaRef)
+
+    if (!el?.paused) {
+      return
+    }
+
+    // The browser pauses a track that ends, but the playlist goes on
+    if (el.ended && hasNextTrack()) {
       return
     }
 

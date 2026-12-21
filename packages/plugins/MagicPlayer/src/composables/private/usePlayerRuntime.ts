@@ -17,6 +17,8 @@ export type UsePlayerRuntimeArgs = {
 
 export function usePlayerRuntime(args: UsePlayerRuntimeArgs) {
   let hls: Hls | undefined
+  let manifestParsed = false
+  let currentLoad = 0
   const deferredLoading = shallowRef(false)
 
   const { id, mediaRef, srcType, src, debug = false } = args
@@ -33,7 +35,6 @@ export function usePlayerRuntime(args: UsePlayerRuntimeArgs) {
   let cancelLoaded: (() => void) | undefined = undefined
   let cancelPlay: (() => void) | undefined = undefined
   let cancelPause: (() => void) | undefined = undefined
-  let cancelResumeOnLoad: (() => void) | undefined = undefined
 
   let initialized = false
 
@@ -53,6 +54,8 @@ export function usePlayerRuntime(args: UsePlayerRuntimeArgs) {
       }
       return
     }
+
+    cancelSkip()
 
     switch (data.type) {
       case 'networkError':
@@ -107,6 +110,11 @@ export function usePlayerRuntime(args: UsePlayerRuntimeArgs) {
     }
 
     try {
+      // With `preload: 'none'`, a skipped-to track would never load and play
+      if (state.skipping) {
+        el.preload = state.playing ? 'auto' : state.options.preload
+      }
+
       el.src = currentSrc
 
       cancelLoaded?.()
@@ -142,9 +150,17 @@ export function usePlayerRuntime(args: UsePlayerRuntimeArgs) {
 
     // If autoplay is true, hls.startLoad() needs to be deferred until hls is ready
     deferredLoading.value = autoplay
+    manifestParsed = false
+    const load = ++currentLoad
 
     try {
       const { default: Hls } = await import('hls.js')
+
+      // Skipped or unmounted while hls.js was still on its way
+      if (load !== currentLoad) {
+        return
+      }
+
       hls = new Hls({ autoStartLoad: false })
 
       if (!Hls.isSupported()) {
@@ -162,6 +178,7 @@ export function usePlayerRuntime(args: UsePlayerRuntimeArgs) {
       })
 
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        manifestParsed = true
         if (deferredLoading.value) {
           hls?.startLoad()
         }
@@ -172,17 +189,25 @@ export function usePlayerRuntime(args: UsePlayerRuntimeArgs) {
         handleHlsRuntimeError({ data, hls })
       })
 
+      // Until the manifest is parsed, stopLoad() would cancel its request for
+      // good, so play and pause only change whether loading starts afterwards
       cancelPause?.()
       cancelPause = useEventListener(mediaRef, 'pause', () => {
         deferredLoading.value = false
-        hls?.stopLoad()
+        if (manifestParsed) {
+          hls?.stopLoad()
+        }
       })
 
       // Start loading once the user requested it,
       // separate from any autoplay logic
       cancelPlay?.()
       cancelPlay = useEventListener(mediaRef, 'play', () => {
-        hls?.startLoad()
+        if (manifestParsed) {
+          hls?.startLoad()
+        } else {
+          deferredLoading.value = true
+        }
       })
 
       // Started while hls.js was still on its way, so the play event was missed
@@ -193,6 +218,10 @@ export function usePlayerRuntime(args: UsePlayerRuntimeArgs) {
       hls.loadSource(currentSrc)
       hls.attachMedia(el)
     } catch (error) {
+      if (load === currentLoad) {
+        cancelSkip()
+      }
+
       throwError({
         message: 'Player initialization failed',
         errorCode: 'player_initialization_failed',
@@ -202,10 +231,11 @@ export function usePlayerRuntime(args: UsePlayerRuntimeArgs) {
   }
 
   function destroy() {
+    currentLoad++
+
     cancelLoaded?.()
     cancelPlay?.()
     cancelPause?.()
-    cancelResumeOnLoad?.()
 
     try {
       hls?.destroy()
@@ -215,8 +245,16 @@ export function usePlayerRuntime(args: UsePlayerRuntimeArgs) {
     }
   }
 
+  // The next track can’t load, so there is nothing to wait for anymore
+  function cancelSkip() {
+    if (state.skipping) {
+      state.skipping = false
+      state.playing = false
+      state.paused = true
+    }
+  }
+
   function resetState() {
-    state.playing = false
     state.loaded = false
     state.started = false
     state.ended = false
@@ -235,32 +273,27 @@ export function usePlayerRuntime(args: UsePlayerRuntimeArgs) {
         return
       }
 
-      const wasPlaying = state.playing
-
+      // `playing` stays set while the next track loads, so a pause in the
+      // meantime counts
       state.skipping = true
       resetState()
       destroy()
 
-      cancelResumeOnLoad = watch(loaded, (value) => {
-        if (value) {
-          state.skipping = false
-
-          if (wasPlaying) {
-            state.playing = true
-          }
-
-          cancelResumeOnLoad?.()
-          cancelResumeOnLoad = undefined
-        }
-      })
-
       if (srcType === 'native') {
         useNative()
       } else if (srcType === 'hls') {
-        useHlsJS(wasPlaying)
+        useHlsJS(state.playing)
       }
     }
   )
+
+  watch(loaded, (value) => {
+    if (value) {
+      state.skipping = false
+    }
+  })
+
+  useEventListener(mediaRef, 'error', cancelSkip)
 
   // Public functions
   function initialize(autoplay = false) {

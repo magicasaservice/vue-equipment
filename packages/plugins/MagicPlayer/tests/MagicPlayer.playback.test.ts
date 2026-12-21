@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, onTestFinished } from 'vitest'
+import { beforeEach, describe, it, expect, vi, onTestFinished } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { defineComponent, nextTick, onMounted, ref } from 'vue'
 import MagicPlayerProvider from '../src/components/MagicPlayerProvider.vue'
 import MagicPlayerVideo from '../src/components/MagicPlayerVideo.vue'
@@ -392,6 +392,32 @@ describe('MagicPlayer - Playback', () => {
   })
 
   describe('in a playlist', () => {
+    async function startPlaylist(
+      id: PlayerId,
+      preload: MagicPlayerOptions['preload'] = 'metadata'
+    ) {
+      render(
+        createPlayer(id, {
+          src: [VIDEO_SRC, `${VIDEO_SRC}?next`, `${VIDEO_SRC}?last`],
+          preload,
+        }),
+        gc
+      )
+      await page.getByTestId(TestId.Play).click()
+      await vi.waitFor(
+        () => expect(getVideo().currentTime).toBeGreaterThan(0),
+        { timeout: 5000 }
+      )
+    }
+
+    async function nextSourceLoaded() {
+      await vi.waitFor(
+        () => expect(getVideo().readyState).toBeGreaterThanOrEqual(2),
+        { timeout: 5000 }
+      )
+      await settle()
+    }
+
     it('next() while buffering plays the next source', async () => {
       render(
         createPlayer(PlayerId.PbPlaylistBuffering, {
@@ -407,21 +433,181 @@ describe('MagicPlayer - Playback', () => {
         timeout: 5000,
       })
     })
+
+    it('a track that ends plays the next source', async () => {
+      render(
+        createPlayer(PlayerId.PbPlaylistEnded, {
+          src: [VIDEO_SRC, `${VIDEO_SRC}?next`],
+          preload: 'metadata',
+        }),
+        gc
+      )
+      await page.getByTestId(TestId.Play).click()
+      await vi.waitFor(
+        () => expect(getVideo().currentTime).toBeGreaterThan(0),
+        { timeout: 5000 }
+      )
+
+      getVideo().currentTime = getVideo().duration - 0.2
+      await vi.waitFor(() => expect(getVideo().src).toContain('?next'), {
+        timeout: 5000,
+      })
+
+      await vi.waitFor(
+        () => {
+          expect(getVideo().paused).toBe(false)
+          expect(getVideo().currentTime).toBeGreaterThan(0)
+        },
+        { timeout: 5000 }
+      )
+    }, 20000)
+
+    it.each([
+      { id: PlayerId.PbPlaylistPause, testId: TestId.Pause },
+      { id: PlayerId.PbPlaylistToggle, testId: TestId.Toggle },
+    ])('$testId during a skip stays paused', async ({ id, testId }) => {
+      await startPlaylist(id)
+
+      clickNow(TestId.PlaylistNext)
+      await nextTick()
+      clickNow(testId)
+      await nextSourceLoaded()
+
+      expect(getVideo().paused).toBe(true)
+      await expect
+        .element(page.getByTestId(TestId.Playing))
+        .toHaveTextContent('false')
+    })
+
+    it('window blur during a skip pauses and window focus resumes', async () => {
+      await startPlaylist(PlayerId.PbPlaylistWindow)
+
+      clickNow(TestId.PlaylistNext)
+      await nextTick()
+      window.dispatchEvent(new Event('blur'))
+      await nextSourceLoaded()
+      expect(getVideo().paused).toBe(true)
+
+      window.dispatchEvent(new Event('focus'))
+      await vi.waitFor(() => expect(getVideo().paused).toBe(false))
+    })
+
+    it('next() while a track is still starting plays the next source', async () => {
+      render(
+        createPlayer(PlayerId.PbPlaylistStarting, {
+          src: [VIDEO_SRC, `${VIDEO_SRC}?next`],
+          preload: 'metadata',
+        }),
+        gc
+      )
+
+      clickNow(TestId.Play)
+      await nextTick()
+      clickNow(TestId.PlaylistNext)
+      await nextTick()
+      expect(getVideo().src).toContain('?next')
+
+      await nextSourceLoaded()
+      expect(getVideo().paused).toBe(false)
+    })
+
+    it('next() plays the next source without preloading', async () => {
+      await startPlaylist(PlayerId.PbPlaylistPreloadNone, 'none')
+
+      clickNow(TestId.PlaylistNext)
+      await nextTick()
+      await nextSourceLoaded()
+
+      expect(getVideo().src).toContain('?next')
+      expect(getVideo().paused).toBe(false)
+    })
+
+    it('skipping twice in a row keeps playing', async () => {
+      await startPlaylist(PlayerId.PbPlaylistTwice)
+
+      clickNow(TestId.PlaylistNext)
+      await nextTick()
+      clickNow(TestId.PlaylistNext)
+      await nextSourceLoaded()
+
+      expect(getVideo().src).toContain('?last')
+      expect(getVideo().paused).toBe(false)
+    })
+  })
+
+  it('pause before an autoplay video has loaded keeps it paused', async () => {
+    const id = PlayerId.PbVideoPauseEarly
+    render(
+      createPlayer(id, { autoplay: true, playback: false, preload: 'auto' }),
+      gc
+    )
+    clickNow(TestId.Pause)
+
+    await vi.waitFor(
+      () => expect(getVideo().readyState).toBeGreaterThanOrEqual(2),
+      { timeout: 5000 }
+    )
+    await settle()
+    expect(getVideo().paused).toBe(true)
   })
 
   describe('audio autoplay', () => {
-    it.each([
-      { id: PlayerId.PbAudioUnmanaged, playback: false as const },
-      { id: PlayerId.PbAudioWindow, playback: ['window' as const] },
-    ])('starts with playback=$playback', async ({ id, playback }) => {
-      render(createAudioPlayer(id, { autoplay: true, playback }))
-      // Muted, so the browser lets it start without a user gesture
-      getAudio().muted = true
+    const native = { src: VIDEO_SRC, srcType: 'native' as const }
+    const hls = { src: HLS_SRC, srcType: 'hls' as const }
+    const windowOnly = ['window' as const]
 
-      await vi.waitFor(() => expect(getAudio().paused).toBe(false), {
-        timeout: 5000,
-      })
-    })
+    // Browsers only autoplay audio, even muted, once the user has interacted
+    beforeEach(() => userEvent.click(document.documentElement))
+
+    it.each([
+      { id: PlayerId.PbAudioUnmanaged, playback: false as const, ...native },
+      { id: PlayerId.PbAudioWindow, playback: windowOnly, ...native },
+      { id: PlayerId.PbAudioHlsUnmanaged, playback: false as const, ...hls },
+      { id: PlayerId.PbAudioHlsWindow, playback: windowOnly, ...hls },
+    ])(
+      'starts $srcType audio with playback=$playback',
+      async ({ id, ...options }) => {
+        render(createAudioPlayer(id, { autoplay: true, ...options }))
+
+        await vi.waitFor(
+          () => {
+            expect(getAudio().paused).toBe(false)
+            expect(getAudio().currentTime).toBeGreaterThan(0)
+          },
+          { timeout: 5000 }
+        )
+      }
+    )
+
+    it.each([
+      { id: PlayerId.PbAudioPauseEarly, ...native },
+      { id: PlayerId.PbAudioHlsPauseEarly, ...hls },
+    ])(
+      'pause before $srcType audio has loaded keeps it paused',
+      async ({ id, ...options }) => {
+        const player = createAudioPlayer(id, {
+          autoplay: true,
+          playback: false,
+          ...options,
+        })
+        let api: ReturnType<typeof useMagicPlayer> | undefined
+        const wrapper = defineComponent({
+          components: { player },
+          setup() {
+            api = useMagicPlayer(id)
+          },
+          template: `<player />`,
+        })
+        render(wrapper)
+        api!.audioApi.pause()
+
+        await vi.waitFor(() => expect(api!.loaded.value).toBe(true), {
+          timeout: 5000,
+        })
+        await settle()
+        expect(getAudio().paused).toBe(true)
+      }
+    )
   })
 
   describe('in and out of view', () => {
@@ -479,6 +665,31 @@ describe('MagicPlayer - Playback', () => {
         template: `<player />`,
       })
       render(wrapper, gc)
+
+      await vi.waitFor(
+        () => expect(getVideo().currentTime).toBeGreaterThan(0),
+        { timeout: 10000 }
+      )
+    }, 15000)
+
+    it('pause before the manifest arrives leaves play working', async () => {
+      render(
+        createPlayer(PlayerId.PbHlsPauseEarly, {
+          src: HLS_SRC,
+          srcType: 'hls',
+        }),
+        gc
+      )
+
+      // The stream is attached, its manifest is still on its way
+      await new Promise((resolve) =>
+        getVideo().addEventListener('loadstart', resolve, { once: true })
+      )
+      clickNow(TestId.Play)
+      await nextTick()
+      clickNow(TestId.Pause)
+      await settle()
+      await page.getByTestId(TestId.Play).click()
 
       await vi.waitFor(
         () => expect(getVideo().currentTime).toBeGreaterThan(0),

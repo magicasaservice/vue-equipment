@@ -62,7 +62,7 @@ usePlayerPlayback({
 
 // Lifecycle hooks
 onMounted(() => {
-  initialize()
+  initialize(injectedOptions.autoplay)
 })
 </script>
 

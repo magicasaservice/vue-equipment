@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, onTestFinished } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { page } from 'vitest/browser'
 import { defineComponent, nextTick } from 'vue'
@@ -10,6 +10,8 @@ import MagicPlayerTimeline from '../src/components/MagicPlayerTimeline.vue'
 import MagicPlayerDisplayTime from '../src/components/MagicPlayerDisplayTime.vue'
 import { useMagicPlayer } from '../src/composables/useMagicPlayer'
 import { PlayerId, TestId } from './enums'
+
+import type { MagicPlayerOptions } from '../src/types'
 
 const VIDEO_SRC =
   'https://stream.mux.com/kj7uNjRztuyNotBkAI55oUeVKSSN1C4ONrIYuYcRKxo/highest.mp4'
@@ -67,6 +69,64 @@ function createPlayer(playerId: PlayerId) {
   })
 }
 
+// Nothing is preloaded, so a skipped-to track stays unloaded until it plays
+function renderPlaylist(
+  id: PlayerId,
+  options: Partial<MagicPlayerOptions> = {},
+  overlay = true
+) {
+  let api: ReturnType<typeof useMagicPlayer> | undefined
+
+  const wrapper = defineComponent({
+    components: {
+      MagicPlayerProvider,
+      MagicPlayerVideo,
+      MagicPlayerVideoControls,
+      MagicPlayerOverlay,
+    },
+    setup() {
+      api = useMagicPlayer(id)
+      // Muted, so the browser lets it start without a user gesture
+      api.muted.value = true
+      const src = [VIDEO_SRC, `${VIDEO_SRC}?next`]
+      return {
+        id,
+        overlay,
+        opts: { src, preload: 'none' as const, ...options },
+      }
+    },
+    template: `
+      <div style="width: 320px">
+        <MagicPlayerProvider :id="id" :options="opts">
+          <MagicPlayerVideo />
+          <MagicPlayerOverlay v-if="overlay" />
+          <MagicPlayerVideoControls />
+        </MagicPlayerProvider>
+      </div>
+    `,
+  })
+
+  render(wrapper, gc)
+  return api!
+}
+
+function hoverPlayer() {
+  document
+    .querySelector('.magic-player-provider')!
+    .dispatchEvent(new MouseEvent('mouseenter'))
+}
+
+function getOverlayButton() {
+  return document.querySelector('.magic-player-overlay__button')
+}
+
+async function startAndPause(api: ReturnType<typeof useMagicPlayer>) {
+  api.videoApi.play()
+  await vi.waitFor(() => expect(api.started.value).toBe(true))
+  api.videoApi.pause()
+  await nextTick()
+}
+
 describe('MagicPlayer - Interactions', () => {
   describe('play/pause via buttons', () => {
     it('play button starts playback', async () => {
@@ -120,6 +180,123 @@ describe('MagicPlayer - Interactions', () => {
 
       const overlay = document.querySelector('.magic-player-overlay')
       expect(overlay).not.toBeNull()
+    })
+  })
+
+  describe('controls after a skip', () => {
+    it('a paused player keeps the play button', async () => {
+      const api = renderPlaylist(PlayerId.IntSkipPaused)
+      await startAndPause(api)
+
+      api.next()
+      await nextTick()
+      expect(api.skipping.value).toBe(true)
+      expect(getOverlayButton()).not.toBeNull()
+    })
+
+    it('a playing player hides the button until the next track plays', async () => {
+      const api = renderPlaylist(PlayerId.IntSkipPlaying)
+      api.videoApi.play()
+      await vi.waitFor(() => expect(api.started.value).toBe(true))
+
+      api.next()
+      await nextTick()
+      expect(api.skipping.value).toBe(true)
+      expect(getOverlayButton()).toBeNull()
+    })
+
+    it('a pause during the skip brings the play button back', async () => {
+      const api = renderPlaylist(PlayerId.IntSkipThenPause)
+      api.videoApi.play()
+      await vi.waitFor(() => expect(api.started.value).toBe(true))
+
+      api.next()
+      await nextTick()
+      api.videoApi.pause()
+      await nextTick()
+      expect(getOverlayButton()).not.toBeNull()
+    })
+
+    it('the video controls can pause during the skip', async () => {
+      const api = renderPlaylist(PlayerId.IntSkipControls, {}, false)
+      api.videoApi.play()
+      await vi.waitFor(() => expect(api.started.value).toBe(true))
+
+      api.next()
+      await nextTick()
+      document
+        .querySelector<HTMLButtonElement>(
+          '.magic-player-video-controls button'
+        )!
+        .click()
+      expect(api.playing.value).toBe(false)
+      expect(api.paused.value).toBe(true)
+    })
+
+    it('a track that fails to load brings the play button back', async () => {
+      const onError = (event: ErrorEvent) => event.preventDefault()
+      window.addEventListener('error', onError)
+      onTestFinished(() => window.removeEventListener('error', onError))
+
+      const api = renderPlaylist(PlayerId.IntSkipFailed, {
+        src: [VIDEO_SRC, 'data:video/mp4,'],
+      })
+      api.videoApi.play()
+      await vi.waitFor(() => expect(api.started.value).toBe(true))
+
+      api.next()
+      await nextTick()
+      expect(api.skipping.value).toBe(true)
+      await vi.waitFor(() => expect(api.skipping.value).toBe(false))
+      await nextTick()
+      expect(api.playing.value).toBe(false)
+      expect(getOverlayButton()).not.toBeNull()
+    })
+
+    it('prev() after the last track has ended stays paused', async () => {
+      const api = renderPlaylist(PlayerId.IntSkipLastEnded, {
+        preload: 'metadata',
+      })
+      api.goTo(1)
+      await vi.waitFor(() => expect(api.loaded.value).toBe(true), 5000)
+      api.videoApi.seek(api.duration.value - 0.2)
+      api.videoApi.play()
+      await vi.waitFor(() => expect(api.ended.value).toBe(true), 5000)
+      expect(api.paused.value).toBe(true)
+
+      api.prev()
+      await vi.waitFor(() => expect(api.skipping.value).toBe(false), 5000)
+      expect(api.playing.value).toBe(false)
+    })
+
+    it('a paused player with autoplay shows the play button on hover', async () => {
+      const api = renderPlaylist(PlayerId.IntSkipAutoplay, { autoplay: true })
+      await startAndPause(api)
+
+      api.next()
+      hoverPlayer()
+      await nextTick()
+      expect(getOverlayButton()).not.toBeNull()
+    })
+
+    it('a paused player with autoplay shows the controls on hover', async () => {
+      const api = renderPlaylist(
+        PlayerId.IntSkipAutoplayControls,
+        { autoplay: true },
+        false
+      )
+      await startAndPause(api)
+
+      api.next()
+      hoverPlayer()
+      await nextTick()
+      await expect
+        .element(
+          page.elementLocator(
+            document.querySelector('.magic-player-video-controls__bar')!
+          )
+        )
+        .toBeVisible()
     })
   })
 
