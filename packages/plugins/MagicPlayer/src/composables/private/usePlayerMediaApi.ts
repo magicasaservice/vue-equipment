@@ -1,7 +1,6 @@
 import { onScopeDispose, toRefs, toValue, unref, watch } from 'vue'
 import { useEventListener, watchIgnorable } from '@vueuse/core'
 import { useMagicError } from '@maas/vue-equipment/plugins/MagicError'
-import { isPlayRequested } from '../../utils/isPlayRequested'
 import { usePlayerState } from './usePlayerState'
 
 import type { MaybeRef, Ref } from 'vue'
@@ -30,7 +29,6 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
     loaded,
     muted,
     paused,
-    autoPaused,
     playing,
     rate,
     seeking,
@@ -162,13 +160,6 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
     }
   })
 
-  // While the media buffers, `playing` is false already and won’t change
-  watch(paused, (value) => {
-    if (value) {
-      toValue(mediaRef)?.pause()
-    }
-  })
-
   // Ignorable watcher
   const { ignoreUpdates: ignoreCurrentTimeUpdates } = watchIgnorable(
     currentTime,
@@ -181,22 +172,19 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
     }
   )
 
-  const { ignoreUpdates: ignorePlayingUpdates } = watchIgnorable(
-    playing,
-    (value) => {
-      const el = toValue(mediaRef)
+  watch(playing, (value) => {
+    const el = toValue(mediaRef)
 
-      if (!el) {
-        return
-      }
-
-      if (value) {
-        requestPlay(el)
-      } else {
-        el.pause()
-      }
+    if (!el) {
+      return
     }
-  )
+
+    if (value) {
+      requestPlay(el)
+    } else {
+      el.pause()
+    }
+  })
 
   // Listener
   function timeupdateCallback() {
@@ -223,7 +211,6 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
 
   function waitingLoadstartCallback() {
     waiting.value = true
-    ignorePlayingUpdates(() => (playing.value = false))
   }
 
   function loadeddataCallback() {
@@ -234,7 +221,6 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
     started.value = true
     waiting.value = false
     ended.value = false
-    ignorePlayingUpdates(() => (playing.value = true))
   }
 
   function ratechangeCallback() {
@@ -271,7 +257,6 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
 
     playing.value = true
     paused.value = false
-    autoPaused.value = false
     started.value = true
   }
 
@@ -357,11 +342,10 @@ export function usePlayerMediaApi(args: UsePlayerMediaApiArgs) {
     cancelError()
 
     // The element is gone, but a shared state outlives it
-    if (isPlayRequested(state)) {
+    if (playing.value) {
       playing.value = false
       paused.value = true
     }
-    autoPaused.value = false
   }, true)
 }
 

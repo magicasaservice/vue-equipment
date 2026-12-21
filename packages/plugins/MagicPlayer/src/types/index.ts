@@ -50,8 +50,6 @@ export interface PlayerState {
   loaded: boolean
   muted: boolean
   paused: boolean
-  // Paused by the player itself, out of view or out of focus
-  autoPaused: boolean
   playing: boolean
   rate: number
   seeking: boolean

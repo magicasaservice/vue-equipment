@@ -18,17 +18,11 @@ import {
   onMounted,
   toRefs,
   useTemplateRef,
-  watch,
 } from 'vue'
-import {
-  defaultWindow,
-  useElementVisibility,
-  useEventListener,
-} from '@vueuse/core'
 import { useMagicError } from '@maas/vue-equipment/plugins/MagicError'
 import { usePlayerVideoApi } from '../composables/private/usePlayerVideoApi'
 import { usePlayerMediaApi } from '../composables/private/usePlayerMediaApi'
-import { usePlayerAutoPause } from '../composables/private/usePlayerAutoPause'
+import { usePlayerPlayback } from '../composables/private/usePlayerPlayback'
 import { usePlayerRuntime } from '../composables/private/usePlayerRuntime'
 import { usePlayerState } from '../composables/private/usePlayerState'
 import { videoModePlaybackDefaults } from '../utils/playbackDefaults'
@@ -50,9 +44,6 @@ const injectedInstanceId = inject(MagicPlayerInstanceId, undefined)
 const injectedOptions = inject(MagicPlayerOptionsKey, undefined)
 const injectedPlayerRef = inject(MagicPlayerRef, undefined)
 const injectedCurrentSrc = inject(MagicPlayerCurrentSrcKey, undefined)
-
-let cancelFocus: (() => void) | undefined = undefined
-let cancelBlur: (() => void) | undefined = undefined
 
 magicError.assert(injectedInstanceId, {
   message: 'MagicPlayerVideo must be used within a MagicPlayerProvider',
@@ -76,7 +67,7 @@ const { initialize } = usePlayerRuntime({
 
 const { initializeState } = usePlayerState(injectedInstanceId)
 const state = initializeState()
-const { muted, started, loaded } = toRefs(state)
+const { muted } = toRefs(state)
 
 // Counted from the options rather than read from the shared state, which the
 // provider only fills in once it mounts.
@@ -89,85 +80,20 @@ usePlayerMediaApi({
   mediaRef: elRef,
 })
 
-const { play, mute, initializeFullscreen } = usePlayerVideoApi({
+const { mute, initializeFullscreen } = usePlayerVideoApi({
   id: injectedInstanceId,
   videoRef: elRef,
   playerRef: injectedPlayerRef,
 })
 
-const { autoPause, autoResume } = usePlayerAutoPause({
+usePlayerPlayback({
   id: injectedInstanceId,
+  target: elRef,
+  options: injectedOptions,
+  defaults: videoModePlaybackDefaults,
 })
 
-// Lifecycle hooks and listeners
-const isVisible = useElementVisibility(elRef)
-
-const manageWindow = computed(() => {
-  const playbackOptions = injectedOptions.playback ?? videoModePlaybackDefaults
-  return playbackOptions !== false && playbackOptions?.includes('window')
-})
-
-const manageViewport = computed(() => {
-  const playbackOptions = injectedOptions.playback ?? videoModePlaybackDefaults
-  return playbackOptions !== false && playbackOptions?.includes('viewport')
-})
-
-function onWindowFocus() {
-  if (isVisible.value) {
-    autoResume()
-  }
-}
-
-if (manageWindow.value) {
-  cancelFocus = useEventListener(defaultWindow, 'focus', onWindowFocus)
-  cancelBlur = useEventListener(defaultWindow, 'blur', autoPause)
-}
-
-// If viewport is managed, autoplay when the video
-// has loaded, is visible and autoplay is enabled
-if (manageViewport.value) {
-  watch(isVisible, (value) => {
-    if (value) {
-      autoResume()
-    } else {
-      autoPause()
-    }
-
-    if (value && injectedOptions.autoplay && !started.value) {
-      play()
-    }
-  })
-
-  watch(
-    loaded,
-    (value) => {
-      if (
-        value &&
-        !started.value &&
-        isVisible.value &&
-        injectedOptions.autoplay
-      ) {
-        play()
-      }
-    },
-    { once: true }
-  )
-}
-
-// If viewport is not managed, autoplay when the video
-// has loaded and autoplay is enabled
-if (!manageViewport.value) {
-  watch(
-    loaded,
-    (value) => {
-      if (value && !started.value && injectedOptions.autoplay) {
-        play()
-      }
-    },
-    { once: true }
-  )
-}
-
+// Lifecycle hooks
 onMounted(async () => {
   initialize(injectedOptions.autoplay)
   initializeFullscreen()
@@ -180,9 +106,6 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   // Reset fullscreen target for garbage collection
   state.fullscreenTarget = null
-
-  cancelFocus?.()
-  cancelBlur?.()
 })
 </script>
 

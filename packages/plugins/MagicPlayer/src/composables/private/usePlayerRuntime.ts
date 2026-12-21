@@ -1,7 +1,6 @@
 import { onScopeDispose, shallowRef, toRefs, toValue, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useMagicError } from '@maas/vue-equipment/plugins/MagicError'
-import { isPlayRequested } from '../../utils/isPlayRequested'
 import { usePlayerState } from './usePlayerState'
 
 import type { MaybeRef, Ref } from 'vue'
@@ -236,7 +235,7 @@ export function usePlayerRuntime(args: UsePlayerRuntimeArgs) {
         return
       }
 
-      const wasPlaying = isPlayRequested(state)
+      const wasPlaying = state.playing
 
       state.skipping = true
       resetState()

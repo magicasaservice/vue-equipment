@@ -21,6 +21,14 @@ const gc = {
   global: { components: { MagicPlayerTimeline, MagicPlayerDisplayTime } },
 }
 
+// Pausing a video that is still starting aborts its play request. The player
+// passes that on as an unhandled rejection, which would fail the run.
+window.addEventListener('unhandledrejection', (event) => {
+  if (event.reason?.errorCode === 'play_promise_aborted') {
+    event.preventDefault()
+  }
+})
+
 function createVideoPlayer(playerId: PlayerId) {
   const opts = {
     src: VIDEO_SRC,

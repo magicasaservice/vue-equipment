@@ -3,26 +3,11 @@
 </template>
 
 <script lang="ts" setup>
-import {
-  computed,
-  inject,
-  onBeforeUnmount,
-  onMounted,
-  toRefs,
-  useTemplateRef,
-  watch,
-} from 'vue'
-import {
-  defaultWindow,
-  useElementVisibility,
-  useEventListener,
-} from '@vueuse/core'
+import { inject, onMounted, useTemplateRef } from 'vue'
 import { useMagicError } from '@maas/vue-equipment/plugins/MagicError'
-import { usePlayerAudioApi } from '../composables/private/usePlayerAudioApi'
 import { usePlayerMediaApi } from '../composables/private/usePlayerMediaApi'
-import { usePlayerAutoPause } from '../composables/private/usePlayerAutoPause'
+import { usePlayerPlayback } from '../composables/private/usePlayerPlayback'
 import { usePlayerRuntime } from '../composables/private/usePlayerRuntime'
-import { usePlayerState } from '../composables/private/usePlayerState'
 import { audioModePlaybackDefaults } from '../utils/playbackDefaults'
 import {
   MagicPlayerCurrentSrcKey,
@@ -42,9 +27,6 @@ const injectedInstanceId = inject(MagicPlayerInstanceId, undefined)
 const injectedOptions = inject(MagicPlayerOptionsKey, undefined)
 const injectedPlayerRef = inject(MagicPlayerRef, undefined)
 const injectedCurrentSrc = inject(MagicPlayerCurrentSrcKey, undefined)
-
-let cancelFocus: (() => void) | undefined = undefined
-let cancelBlur: (() => void) | undefined = undefined
 
 magicError.assert(injectedInstanceId, {
   message: 'MagicPlayerAudio must be used within a MagicPlayerProvider',
@@ -71,75 +53,16 @@ usePlayerMediaApi({
   mediaRef: elRef,
 })
 
-const { play } = usePlayerAudioApi({
+usePlayerPlayback({
   id: injectedInstanceId,
+  target: injectedPlayerRef,
+  options: injectedOptions,
+  defaults: audioModePlaybackDefaults,
 })
 
-const { initializeState } = usePlayerState(injectedInstanceId)
-const state = initializeState()
-const { started, loaded } = toRefs(state)
-
-const { autoPause, autoResume } = usePlayerAutoPause({
-  id: injectedInstanceId,
-})
-
-// Lifecycle hooks and listeners
-const isVisible = useElementVisibility(injectedPlayerRef)
-
-const manageWindow = computed(() => {
-  const playbackOptions = injectedOptions.playback ?? audioModePlaybackDefaults
-  return playbackOptions !== false && playbackOptions?.includes('window')
-})
-
-const manageViewport = computed(() => {
-  const playbackOptions = injectedOptions.playback ?? audioModePlaybackDefaults
-  return playbackOptions !== false && playbackOptions?.includes('viewport')
-})
-
-function onWindowFocus() {
-  if (isVisible.value) {
-    autoResume()
-  }
-}
-
-if (manageWindow.value) {
-  cancelFocus = useEventListener(defaultWindow, 'focus', onWindowFocus)
-  cancelBlur = useEventListener(defaultWindow, 'blur', autoPause)
-}
-
-if (manageViewport.value) {
-  watch(isVisible, (value) => {
-    if (value) {
-      autoResume()
-    } else {
-      autoPause()
-    }
-
-    if (value && injectedOptions.autoplay && !started.value) {
-      play()
-    }
-  })
-}
-
-if (!manageViewport.value) {
-  watch(
-    loaded,
-    (value) => {
-      if (value && !started.value && injectedOptions.autoplay) {
-        play()
-      }
-    },
-    { once: true }
-  )
-}
-
+// Lifecycle hooks
 onMounted(() => {
   initialize()
-})
-
-onBeforeUnmount(() => {
-  cancelFocus?.()
-  cancelBlur?.()
 })
 </script>
 

@@ -105,9 +105,7 @@ async function startBuffering() {
   await page.getByTestId(TestId.Play).click()
   await vi.waitFor(() => expect(getVideo().paused).toBe(false))
   getVideo().dispatchEvent(new Event('waiting'))
-  await expect
-    .element(page.getByTestId(TestId.Playing))
-    .toHaveTextContent('false')
+  await nextTick()
 }
 
 function settle() {
@@ -134,6 +132,15 @@ window.addEventListener('unhandledrejection', (event) => {
 
 describe('MagicPlayer - Playback', () => {
   describe('while buffering', () => {
+    it('playing stays true', async () => {
+      render(createPlayer(PlayerId.PbPlayingBuffering), gc)
+      await startBuffering()
+
+      await expect
+        .element(page.getByTestId(TestId.Playing))
+        .toHaveTextContent('true')
+    })
+
     it('pause stops the video', async () => {
       render(createPlayer(PlayerId.PbPauseBuffering), gc)
       await startBuffering()
@@ -398,18 +405,6 @@ describe('MagicPlayer - Playback', () => {
 
       await moveIntoView()
       expect(getVideo().paused).toBe(false)
-    })
-
-    it('pause while out of view keeps the video paused', async () => {
-      render(createPlayer(PlayerId.PbViewPaused), gc)
-      await settle()
-      await startBuffering()
-
-      await moveOutOfView()
-      await page.getByTestId(TestId.Pause).click()
-
-      await moveIntoView()
-      expect(getVideo().paused).toBe(true)
     })
 
     it('window blur while out of view still resumes in view', async () => {

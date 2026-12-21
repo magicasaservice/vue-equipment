@@ -1,5 +1,4 @@
 import { toRefs, toValue } from 'vue'
-import { isPlayRequested } from '../../utils/isPlayRequested'
 import { usePlayerState } from './usePlayerState'
 
 import type { MaybeRef } from 'vue'
@@ -14,27 +13,22 @@ export function usePlayerAudioApi(args: UsePlayerAudioApiArgs) {
 
   const { initializeState } = usePlayerState(toValue(id))
   const state = initializeState()
-  const { currentTime, playing, paused, autoPaused, muted } = toRefs(state)
+  const { currentTime, playing, paused, muted } = toRefs(state)
 
   // Public functions
   function play() {
     playing.value = true
     paused.value = false
-    autoPaused.value = false
   }
 
   function pause() {
     playing.value = false
     paused.value = true
-    autoPaused.value = false
   }
 
   function togglePlay() {
-    if (isPlayRequested(state)) {
-      pause()
-    } else {
-      play()
-    }
+    playing.value = !playing.value
+    paused.value = !playing.value
   }
 
   function seek(time: number) {

@@ -2,7 +2,6 @@ import { toRefs, toValue, watch } from 'vue'
 import { useFullscreen } from '@vueuse/core'
 import { isIOS } from '@maas/vue-equipment/utils'
 import { useMagicError } from '@maas/vue-equipment/plugins/MagicError'
-import { isPlayRequested } from '../../utils/isPlayRequested'
 import { usePlayerState } from './usePlayerState'
 
 import type { MaybeRef, Ref } from 'vue'
@@ -24,15 +23,8 @@ export function usePlayerVideoApi(args: UsePlayerVideoApiArgs) {
 
   const { initializeState } = usePlayerState(toValue(id))
   const state = initializeState()
-  const {
-    currentTime,
-    playing,
-    paused,
-    autoPaused,
-    muted,
-    fullscreenTarget,
-    fullscreen,
-  } = toRefs(state)
+  const { currentTime, playing, paused, muted, fullscreenTarget, fullscreen } =
+    toRefs(state)
 
   const { enter, exit, isFullscreen } = useFullscreen(fullscreenTarget)
 
@@ -40,21 +32,16 @@ export function usePlayerVideoApi(args: UsePlayerVideoApiArgs) {
   function play() {
     playing.value = true
     paused.value = false
-    autoPaused.value = false
   }
 
   function pause() {
     playing.value = false
     paused.value = true
-    autoPaused.value = false
   }
 
   function togglePlay() {
-    if (isPlayRequested(state)) {
-      pause()
-    } else {
-      play()
-    }
+    playing.value = !playing.value
+    paused.value = !playing.value
   }
 
   function seek(time: number) {

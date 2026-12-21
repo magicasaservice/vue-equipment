@@ -173,7 +173,7 @@ rows:
       - label: 'false'
   - items:
       - label: playback
-        description: Override how playback is managed in relation to the visibility inside the viewport and the window’s focus. The player only resumes what it has paused itself, so calling `pause()` in the meantime keeps it paused. Set to `false` to turn both off.
+        description: Override how playback is managed in relation to the visibility inside the viewport and the window’s focus. The player only resumes what it has paused itself. Set to `false` to turn both off.
       - label: string[] | false
         description: ('viewport' | 'window')[] | false
       - label: "['viewport'] | ['viewport', 'window']"
