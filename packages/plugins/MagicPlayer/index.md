@@ -588,7 +588,7 @@ rows:
 
 ## Caveats
 
-A player’s state is kept for as long as a component calls `useMagicPlayer` with its id. If the player unmounts and mounts again in the meantime, it continues at the same position and resumes playing if it was playing.
+A player’s state is kept for as long as a component calls `useMagicPlayer` with its id. If the player unmounts and mounts again in the meantime with the same `src`, it continues at the same position and resumes playing if it was playing. With another `src`, it starts from the beginning.
 
 The browser rejects a `play()` request that is still pending when the media is paused or its source changes. MagicPlayer passes this on as a `play_promise_aborted` error, which arrives at the window as an unhandled rejection.
 

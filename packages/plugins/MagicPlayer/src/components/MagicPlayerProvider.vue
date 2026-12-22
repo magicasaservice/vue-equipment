@@ -52,7 +52,35 @@ interface MagicPlayerProps {
 const { id, options } = defineProps<MagicPlayerProps>()
 
 const { initializeState } = usePlayerState(id)
+
+// Normalize src into an array
+function toSrcs(src: string | string[] = '') {
+  return Array.isArray(src) ? src : [src]
+}
+
+const srcs = toSrcs(options?.src)
+
+// A state kept through useMagicPlayer continues after a remount, but only with
+// the same source. With another one, the player starts from the beginning.
+const keptSrcs = toSrcs(initializeState().options.src)
+const isOtherSrc =
+  keptSrcs.some(Boolean) &&
+  (keptSrcs.length !== srcs.length ||
+    keptSrcs.some((src, index) => src !== srcs[index]))
+
 const state = initializeState(options)
+
+if (isOtherSrc) {
+  state.playing = false
+  state.paused = false
+  state.started = false
+  state.ended = false
+  state.currentTime = 0
+  state.duration = 0
+  state.scrubbedPercentage = 0
+  state.playlistIndex = 0
+  state.skipping = false
+}
 
 watch(
   () => options,
@@ -73,9 +101,7 @@ const {
   touched,
 } = toRefs(state)
 
-// Normalize src into an array and set playlist state
-const rawSrc = options?.src ?? ''
-const srcs = Array.isArray(rawSrc) ? rawSrc : [rawSrc]
+// Set playlist state
 state.loop = state.options.loop
 
 // A component reading the playlist beside the provider renders after the

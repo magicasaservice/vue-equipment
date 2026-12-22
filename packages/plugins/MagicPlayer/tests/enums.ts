@@ -82,6 +82,7 @@ export enum PlayerId {
   PbRejected = 'pb-rejected',
   PbRemountPlaying = 'pb-remount-playing',
   PbRemountPaused = 'pb-remount-paused',
+  PbRemountOtherSrc = 'pb-remount-other-src',
   PbMountVolume = 'pb-mount-volume',
   PbPlaylistBuffering = 'pb-playlist-buffering',
   PbPlaylistEnded = 'pb-playlist-ended',

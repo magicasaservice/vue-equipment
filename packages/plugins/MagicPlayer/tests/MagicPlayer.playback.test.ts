@@ -1,7 +1,7 @@
 import { beforeEach, describe, it, expect, vi, onTestFinished } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { page, userEvent } from 'vitest/browser'
-import { defineComponent, nextTick, onMounted, ref } from 'vue'
+import { computed, defineComponent, nextTick, onMounted, ref } from 'vue'
 import MagicPlayerProvider from '../src/components/MagicPlayerProvider.vue'
 import MagicPlayerVideo from '../src/components/MagicPlayerVideo.vue'
 import MagicPlayerAudio from '../src/components/MagicPlayerAudio.vue'
@@ -369,6 +369,42 @@ describe('MagicPlayer - Playback', () => {
 
       expect(getVideo().paused).toBe(true)
       expect(getVideo().currentTime).toBeCloseTo(left, 1)
+    })
+
+    it('another video under the same id starts from the beginning', async () => {
+      const src = ref(VIDEO_SRC)
+      let api: ReturnType<typeof useMagicPlayer>
+
+      // The key swaps in a new player for the other video, the parent keeps
+      // the state
+      const player = defineComponent({
+        components: { MagicPlayerProvider, MagicPlayerVideo },
+        setup() {
+          api = useMagicPlayer(PlayerId.PbRemountOtherSrc)
+          api.muted.value = true
+          const opts = computed(() => ({ src: src.value, preload: 'none' }))
+          return { ...api, opts }
+        },
+        template: `
+          <div style="width: 320px">
+            <button data-test-id="${TestId.Play}" @click="videoApi.play()">Play</button>
+            <MagicPlayerProvider :key="opts.src" id="${PlayerId.PbRemountOtherSrc}" :options="opts">
+              <MagicPlayerVideo />
+            </MagicPlayerProvider>
+          </div>
+        `,
+      })
+
+      render(player, gc)
+      await playFor(1)
+
+      src.value = `${VIDEO_SRC}?other`
+      await settle()
+
+      expect(api!.playing.value).toBe(false)
+      expect(api!.currentTime.value).toBe(0)
+      expect(getVideo().paused).toBe(true)
+      expect(getVideo().currentTime).toBe(0)
     })
 
     it('a volume set before mount applies', async () => {
