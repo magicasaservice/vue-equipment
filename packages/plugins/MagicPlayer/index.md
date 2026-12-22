@@ -164,6 +164,7 @@ rows:
       - label: native
   - items:
       - label: preload
+        description: With `autoplay` and without `'viewport'` in `playback`, the media always loads in full, as autoplay waits for its first data.
       - label: string
         description: "'auto' | 'metadata' | 'none'"
       - label: metadata
