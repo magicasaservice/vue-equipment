@@ -14,6 +14,11 @@ const HLS_SRC =
 // Holds no playlist, so hls.js gives up on it right away
 const BROKEN_SRC = 'data:application/vnd.apple.mpegurl,'
 
+// Offers only a codec no browser plays, so hls.js gives up on it
+const UNSUPPORTED_SRC = `data:application/vnd.apple.mpegurl,${encodeURIComponent(
+  `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=200000,CODECS="zzzz.1.2"\n${HLS_SRC}`
+)}`
+
 // Every test streams from its own urls, which tells its requests apart
 function getSources(id: PlayerId) {
   return [`${HLS_SRC}?${id}`, `${HLS_SRC}?${id}-next`]
@@ -141,6 +146,20 @@ describe('MagicPlayer - HLS', () => {
 
     await playing()
   }, 15000)
+
+  it('play() on a stream that turns out unplayable shows the play button', async () => {
+    render(createPlayer(PlayerId.HlsUnsupported, [UNSUPPORTED_SRC]))
+    // Before hls.js gives up on the stream
+    clickNow(TestId.Play)
+
+    await expect
+      .element(page.getByTestId(TestId.Playing))
+      .toHaveTextContent('false')
+    await expect
+      .element(page.getByTestId(TestId.Paused))
+      .toHaveTextContent('true')
+    expect(getOverlayButton()).not.toBeNull()
+  })
 
   describe('in a playlist', () => {
     it('next() while playing plays the next stream', async () => {

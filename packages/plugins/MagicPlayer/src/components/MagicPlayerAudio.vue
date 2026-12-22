@@ -1,9 +1,5 @@
 <template>
-  <audio
-    ref="el"
-    class="magic-player-audio"
-    :preload="injectedOptions.preload"
-  />
+  <audio ref="el" class="magic-player-audio" :preload="preload" />
 </template>
 
 <script lang="ts" setup>
@@ -57,7 +53,7 @@ usePlayerMediaApi({
   mediaRef: elRef,
 })
 
-usePlayerPlayback({
+const { preload } = usePlayerPlayback({
   id: injectedInstanceId,
   target: injectedPlayerRef,
   options: injectedOptions,
