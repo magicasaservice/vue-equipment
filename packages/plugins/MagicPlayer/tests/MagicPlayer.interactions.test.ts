@@ -306,6 +306,65 @@ describe('MagicPlayer - Interactions', () => {
     })
   })
 
+  describe('spinner while buffering', () => {
+    // The pointer stays off the player, so only the spinner brings the overlay
+    async function startPlaying(id: PlayerId) {
+      const api = renderPlaylist(id)
+      api.videoApi.play()
+      await vi.waitFor(() => expect(api.started.value).toBe(true))
+      await vi.waitFor(() => expect(getOverlayButton()).toBeNull())
+      expect(
+        document.querySelector<HTMLElement>('.magic-player-overlay')!.dataset
+          .hover
+      ).toBe('false')
+      return api
+    }
+
+    function dispatchMediaEvent(type: string) {
+      document.querySelector('video')!.dispatchEvent(new Event(type))
+    }
+
+    function getSpinner() {
+      return document.querySelector('.magic-player-overlay__button circle')
+    }
+
+    it('shows while the media buffers', async () => {
+      const api = await startPlaying(PlayerId.IntBuffering)
+
+      dispatchMediaEvent('waiting')
+      await nextTick()
+      expect(api.playing.value).toBe(true)
+      expect(getSpinner()).not.toBeNull()
+    })
+
+    it('hides once the media plays on', async () => {
+      await startPlaying(PlayerId.IntBufferingEnds)
+
+      dispatchMediaEvent('waiting')
+      await nextTick()
+      dispatchMediaEvent('playing')
+      await vi.waitFor(() => expect(getOverlayButton()).toBeNull())
+    })
+
+    it('stays when the media buffers again right away', async () => {
+      const api = await startPlaying(PlayerId.IntBufferingAgain)
+      // The download pausing would end the buffering faked here
+      const stop = (event: Event) => event.stopPropagation()
+      window.addEventListener('suspend', stop, true)
+      onTestFinished(() => window.removeEventListener('suspend', stop, true))
+
+      dispatchMediaEvent('waiting')
+      await nextTick()
+      dispatchMediaEvent('playing')
+      await nextTick()
+      dispatchMediaEvent('waiting')
+      // Past the delay that keeps the spinner up once buffering ends
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      expect(api.waiting.value).toBe(true)
+      expect(getSpinner()).not.toBeNull()
+    })
+  })
+
   describe('provider pointer events', () => {
     it('pointerdown on provider sets touched=true', async () => {
       render(createPlayer(PlayerId.IntProviderTouch), gc)

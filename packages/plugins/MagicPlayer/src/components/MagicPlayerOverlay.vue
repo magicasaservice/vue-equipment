@@ -119,10 +119,14 @@ const isVisible = computed(() => {
   switch (true) {
     // Only while the next track goes on by itself, a paused one needs the button
     case skipping.value && playing.value:
-    case playing.value && idle.value:
-    case playing.value && !mouseEntered.value:
     case injectedOptions?.autoplay && !started.value && !paused.value:
     case injectedOptions?.autoplay && !mouseEntered.value:
+      return false
+    // While the media buffers, `playing` stays set: show the spinner anyway
+    case waiting.value && started.value:
+      return true
+    case playing.value && idle.value:
+    case playing.value && !mouseEntered.value:
       return false
     default:
       return true
@@ -131,16 +135,20 @@ const isVisible = computed(() => {
 
 // Slightly defer waiting state to avoid flicker
 const defferedWaiting = ref(false)
+let waitingTimeout: ReturnType<typeof setTimeout> | undefined
 
 watch(
   () => waiting.value,
   (value) => {
+    // Buffering again before the delay is over keeps the spinner
+    clearTimeout(waitingTimeout)
+
     switch (value) {
       case true:
         defferedWaiting.value = true
         break
       case false:
-        setTimeout(() => {
+        waitingTimeout = setTimeout(() => {
           defferedWaiting.value = false
         }, 500)
         break
