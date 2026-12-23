@@ -344,6 +344,8 @@ rows:
 const id = add({ component, props: { message: 'Saved!' } })
 ```
 
+If the component is created with `defineAsyncComponent`, the toast enters once the component has loaded, and its `duration` starts at that point. A `loadingComponent` is therefore never shown. If loading fails, the toast enters with the `errorComponent`.
+
 #### remove
 
 Removes a toast by id.

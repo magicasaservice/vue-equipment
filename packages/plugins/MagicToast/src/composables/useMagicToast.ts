@@ -3,6 +3,7 @@ import { useMagicError } from '@maas/vue-equipment/plugins/MagicError'
 import { useToastTimeout } from './private/useToastTimeout'
 import { useToastState } from './private/useToastState'
 import { useToastView } from './private/useToastView'
+import { loadAsyncComponent } from '../utils/loadAsyncComponent'
 
 import type { MaybeRef } from 'vue'
 
@@ -16,6 +17,11 @@ export interface AddArgs {
   id?: string
 }
 
+interface StartTimeoutArgs {
+  view: ToastView
+  duration?: number
+}
+
 export function useMagicToast(id: MaybeRef<string>) {
   // Private state
   const { logWarning } = useMagicError({
@@ -26,7 +32,7 @@ export function useMagicToast(id: MaybeRef<string>) {
   const { initializeState } = useToastState(toValue(id))
   const state = initializeState()
 
-  const { initializeView, deleteView } = useToastView(id)
+  const { initializeView, deleteView, getView } = useToastView(id)
 
   // Public state
   const toasts = computed(() => state.views.visible)
@@ -49,6 +55,20 @@ export function useMagicToast(id: MaybeRef<string>) {
     return mappedTransition
   }
 
+  function startTimeout(args: StartTimeoutArgs) {
+    const { view, duration } = args
+    const mappedDuration = duration ?? state.options.duration
+
+    // Remove after timeout
+    if (mappedDuration > 0) {
+      view.timeout = useToastTimeout(() => deleteView(view.id), {
+        delay: mappedDuration,
+        // The view might have been hidden or removed while it was loading
+        immediate: !!getView(view.id),
+      })
+    }
+  }
+
   // Public functions
   function add(args: AddArgs) {
     // Adding a toast while the stack is hidden reveals everything again,
@@ -62,16 +82,23 @@ export function useMagicToast(id: MaybeRef<string>) {
     }
 
     const { id, component, props, slots, options } = args
-    const view = initializeView({ id, component, props, slots, options })
+    const request = loadAsyncComponent(component)
+    const view = initializeView({
+      id,
+      component,
+      props,
+      slots,
+      options,
+      loading: !!request,
+    })
 
-    const mappedDuration = options?.duration ?? state.options.duration
-
-    // Remove after timeout
-    if (mappedDuration > 0) {
-      view.timeout = useToastTimeout(() => deleteView(view.id), {
-        delay: mappedDuration,
-        immediate: true,
+    if (request) {
+      void request.then(() => {
+        view.loading = false
+        startTimeout({ view, duration: options?.duration })
       })
+    } else {
+      startTimeout({ view, duration: options?.duration })
     }
 
     return view.id

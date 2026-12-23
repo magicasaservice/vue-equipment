@@ -1,4 +1,4 @@
-import { markRaw, reactive } from 'vue'
+import { computed, markRaw, reactive } from 'vue'
 import { useToastState } from './useToastState'
 
 import type { MaybeRef } from 'vue'
@@ -7,7 +7,7 @@ import type { ToastView } from '../../types'
 
 export type AddViewArgs = Pick<
   ToastView,
-  'component' | 'props' | 'slots' | 'options'
+  'component' | 'props' | 'slots' | 'options' | 'loading'
 > & {
   id?: string
 }
@@ -19,19 +19,25 @@ export function useToastView(instanceId: MaybeRef<string>) {
   const { initializeState } = useToastState(instanceId)
   const state = initializeState()
 
+  // Public state
+  const renderedViews = computed(() =>
+    state.views.visible.filter((view) => !view.loading)
+  )
+
   // Private functions
   function uuid() {
     return Math.random().toString(36).slice(2, 11)
   }
 
   function createView(args: CreateViewArgs) {
-    const { id = uuid(), props, slots, component, options } = args
+    const { id = uuid(), props, slots, component, options, loading } = args
 
     const view: ToastView = {
       component: markRaw(component),
       props,
       slots,
       options,
+      loading,
       id,
       dragStart: undefined,
       dragging: false,
@@ -76,6 +82,7 @@ export function useToastView(instanceId: MaybeRef<string>) {
   }
 
   return {
+    renderedViews,
     initializeView,
     deleteView,
     getView,

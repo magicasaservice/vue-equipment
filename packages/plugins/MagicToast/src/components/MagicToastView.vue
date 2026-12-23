@@ -30,6 +30,7 @@ import { computed, inject } from 'vue'
 import { useMagicError } from '@maas/vue-equipment/plugins/MagicError'
 import { MagicToastInstanceId } from '../symbols'
 import { useToastState } from '../composables/private/useToastState'
+import { useToastView } from '../composables/private/useToastView'
 import { useToastDrag } from '../composables/private/useToastDrag'
 
 import type { UseMagicErrorReturn } from '@maas/vue-equipment/plugins/MagicError'
@@ -56,8 +57,10 @@ magicError.assert(instanceId, {
 const { initializeState } = useToastState(instanceId)
 const state = initializeState()
 
-const count = computed(() => state.views.visible.length)
-const view = computed(() => state.views.visible[index])
+const { renderedViews } = useToastView(instanceId)
+
+const count = computed(() => renderedViews.value.length)
+const view = computed(() => renderedViews.value[index])
 const reversedIndex = computed(() => count.value - index - 1)
 
 magicError.assert(view.value, {
@@ -67,7 +70,7 @@ magicError.assert(view.value, {
 
 const height = computed(() => `${view.value?.dimensions?.height}px`)
 const offset = computed(() => {
-  const mapped = state.views.visible
+  const mapped = renderedViews.value
     .slice(index + 1)
     .reduce((acc, view) => acc + (view.dimensions?.height ?? 0), 0)
 

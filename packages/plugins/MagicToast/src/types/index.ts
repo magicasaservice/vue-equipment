@@ -20,6 +20,8 @@ export interface ToastView {
   props?: MaybeRef<Record<string, unknown>>
   slots?: Slots
   options?: MagicToastAddOptions
+  // Set while an async component loads, the toast enters afterwards
+  loading: boolean
   dimensions?: {
     height: number
     padding: {

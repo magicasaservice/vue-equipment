@@ -28,7 +28,7 @@
         @mouseleave="onMouseleave"
       >
         <magic-toast-view
-          v-for="(view, index) in state.views.visible"
+          v-for="(view, index) in renderedViews"
           :id="view.id"
           :key="view.id"
           :index="index"
@@ -85,7 +85,7 @@ defineOptions({
   inheritAttrs: false,
 })
 
-const { deleteView } = useToastView(id)
+const { renderedViews, deleteView } = useToastView(id)
 const { initializeState } = useToastState(id)
 const state = initializeState(options)
 
