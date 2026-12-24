@@ -11,4 +11,5 @@ writing.
 
 Save the notes for a release as `.release-notes/v<version>.md`, for example
 `.release-notes/v1.8.2.md`. `pnpm release` publishes that file as the GitHub
-release and stops before publishing anything if it is missing.
+release. If the file is missing, the release has Claude write it first, with
+the skill loaded from the skills repository.
