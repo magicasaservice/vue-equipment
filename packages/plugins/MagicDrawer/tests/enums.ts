@@ -63,6 +63,16 @@ export enum DrawerId {
   NoWheel = 'no-wheel',
   ReactivityDisabled = 'opt-reactivity-disabled',
   CustomEasing = 'opt-custom-easing',
+  // focus
+  FocusTab = 'focus-tab',
+  FocusDefault = 'focus-default',
+  FocusInitial = 'focus-initial',
+  FocusReturn = 'focus-return',
+  FocusTrue = 'focus-true',
+  FocusEmpty = 'focus-empty',
+  FocusDisabled = 'focus-disabled',
+  FocusEscape = 'focus-escape',
+  FocusUnmount = 'focus-unmount',
   // events
   EventOpen = 'event-open',
   EventClose = 'event-close',
@@ -128,4 +138,9 @@ export enum TestId {
   LastPayload = 'last-payload',
   Dragged = 'dragged',
   WillSnapTo = 'will-snap-to',
+  Outside = 'outside',
+  First = 'first',
+  Last = 'last',
+  PageFirst = 'page-first',
+  PageLast = 'page-last',
 }

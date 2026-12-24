@@ -192,7 +192,7 @@ rows:
       - label: "'dialog'"
   - items:
       - label: focusTrap
-        description: Pass focus-trap options or disable completely. A complete list of options can be found [here](https://www.npmjs.com/package/focus-trap#createoptions). Make sure to disable this, if you do not have a focusable element in your drawer.
+        description: Pass focus-trap options or disable completely. A complete list of options can be found [here](https://www.npmjs.com/package/focus-trap#createoptions). If the drawer has no focusable element, the drawer itself receives the focus.
       - label: boolean | FocusTrapOptions
       - label: object
   - items:

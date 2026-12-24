@@ -8,6 +8,7 @@
     :data-wheeling="wheeling"
     :data-disabled="disabled"
     :data-position="state.options.position"
+    :tabindex="state.options.focusTrap ? -1 : undefined"
     v-bind="$attrs"
     aria-modal="true"
   >
@@ -287,6 +288,7 @@ onUnmounted(() => {
   color: inherit;
   padding: 0;
   border: none;
+  outline: 0;
 }
 
 .magic-drawer-content:where([data-position='bottom']) {

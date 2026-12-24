@@ -1,5 +1,5 @@
 import { shallowRef } from 'vue'
-import { useScrollLock } from '@vueuse/core'
+import { unrefElement, useScrollLock } from '@vueuse/core'
 import { useFocusTrap } from '@vueuse/integrations/useFocusTrap'
 import { defu } from 'defu'
 import { useScrollLockPadding } from '@maas/vue-equipment/composables/useScrollLockPadding'
@@ -34,14 +34,27 @@ export function useDrawerDOM(args?: UseDrawerDOMArgs) {
   const mappedOptions = defu(args, defaultOptions)
 
   const focusTrap = mappedOptions.focusTarget
-    ? typeof mappedOptions.focusTrap === 'boolean'
-      ? useFocusTrap(mappedOptions.focusTarget)
-      : useFocusTrap(mappedOptions.focusTarget, mappedOptions.focusTrap)
+    ? useFocusTrap(mappedOptions.focusTarget, {
+        // Escape may be disabled as a close key, the trap has to outlast it
+        escapeDeactivates: false,
+        // focus-trap throws without a fallback if nothing inside is focusable
+        fallbackFocus: getFallbackFocus,
+        ...(typeof mappedOptions.focusTrap === 'object'
+          ? mappedOptions.focusTrap
+          : {}),
+      })
     : undefined
+
+  // Private functions
+  function getFallbackFocus() {
+    const element = unrefElement(mappedOptions.focusTarget)
+    return element instanceof HTMLElement ? element : document.body
+  }
 
   // Public functions
   function trapFocus() {
-    if (focusTrap) {
+    // The drawer can unmount right after entering, before the trap activates
+    if (focusTrap && unrefElement(mappedOptions.focusTarget)) {
       focusTrap.activate()
     }
   }
