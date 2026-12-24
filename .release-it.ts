@@ -11,7 +11,7 @@ export default {
   },
   github: {
     release: true,
-    autoGenerate: true,
+    releaseNotes: 'cat .release-notes/v${version}.md',
   },
   npm: {
     allowSameVersion: true,

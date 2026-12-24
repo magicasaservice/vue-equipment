@@ -46,6 +46,9 @@ packages/metadata/index.json
 # tokens
 .maas
 
+# release notes
+.release-notes
+
 # ai
 .claude/*
 !.claude/settings.json
