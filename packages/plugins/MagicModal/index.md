@@ -184,7 +184,7 @@ rows:
       - label: "'dialog'"
   - items:
       - label: focusTrap
-        description: Pass focus-trap options or disable completely. A complete list of options can be found [here](https://www.npmjs.com/package/focus-trap#createoptions). Make sure to disable this, if you do not have a focusable element in your modal.
+        description: Pass focus-trap options or disable completely. A complete list of options can be found [here](https://www.npmjs.com/package/focus-trap#createoptions). If the modal has no focusable element, the modal itself receives the focus.
       - label: boolean | FocusTrapOptions
       - label: object
   - items:

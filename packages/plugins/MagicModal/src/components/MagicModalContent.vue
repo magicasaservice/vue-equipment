@@ -17,7 +17,9 @@
       <component
         :is="state.options.tag"
         v-show="active.innerActive"
+        ref="inner"
         class="magic-modal-content__inner"
+        :tabindex="state.options.focusTrap ? -1 : undefined"
         @pointerdown="onPointerdown"
         @touchstart="onTouchstart"
         @click.self="guardedClick"
@@ -29,7 +31,7 @@
 </template>
 
 <script lang="ts" setup>
-import { inject, onUnmounted, toValue } from 'vue'
+import { inject, onUnmounted, toValue, useTemplateRef } from 'vue'
 import { useMagicError } from '@maas/vue-equipment/plugins/MagicError'
 import { useModalState } from '../composables/private/useModalState'
 import { useModalCallback } from '../composables/private/useModalCallback'
@@ -67,9 +69,11 @@ const mappedId = toValue(instanceId ?? '')
 const { initializeState } = useModalState(instanceId ?? '')
 const state = initializeState()
 
+const innerRef = useTemplateRef<HTMLElement>('inner')
+
 const { trapFocus, releaseFocus, unlockScroll } = useModalDOM({
   focusTrap: state.options.focusTrap,
-  focusTarget: undefined,
+  focusTarget: innerRef,
 })
 
 const { close } = useMagicModal(instanceId ?? '')
@@ -170,6 +174,7 @@ onUnmounted(() => {
   justify-content: var(--magic-modal-content-justify-content, center);
   overflow-y: var(--magic-modal-content-overflow-y, auto);
   pointer-events: auto;
+  outline: 0;
 }
 
 /* Reset default dialog styles */
@@ -178,7 +183,6 @@ dialog.magic-modal-content__inner {
   padding: 0;
   border: 0;
   background: transparent;
-  outline: 0;
 }
 
 dialog.magic-modal-content__inner::backdrop {

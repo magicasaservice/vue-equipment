@@ -38,6 +38,16 @@ export enum ModalId {
   OptTransition = 'opt-transition',
   OptFocusFalse = 'opt-focus-false',
   ReactivityTag = 'opt-reactivity-tag',
+  // focus
+  FocusTab = 'focus-tab',
+  FocusDefault = 'focus-default',
+  FocusInitial = 'focus-initial',
+  FocusReturn = 'focus-return',
+  FocusTrue = 'focus-true',
+  FocusEmpty = 'focus-empty',
+  FocusDisabled = 'focus-disabled',
+  FocusEscape = 'focus-escape',
+  FocusUnmount = 'focus-unmount',
   // events
   EventOpen = 'event-open',
   EventClose = 'event-close',
@@ -74,4 +84,9 @@ export enum TestId {
   ClearEvents = 'clear-events',
   Events = 'events',
   LastPayload = 'last-payload',
+  Outside = 'outside',
+  First = 'first',
+  Last = 'last',
+  PageFirst = 'page-first',
+  PageLast = 'page-last',
 }

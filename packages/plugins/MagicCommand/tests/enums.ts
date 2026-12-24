@@ -39,6 +39,7 @@ export enum CommandId {
   ModalSyncClose = 'md-modal-sync-close',
   ModalAfterLeave = 'md-modal-after-leave',
   ModalLayout = 'md-modal-layout',
+  ModalFocus = 'md-modal-focus',
   DrawerDefault = 'md-drawer-default',
   DrawerSync = 'md-drawer-sync',
   DrawerSyncClose = 'md-drawer-sync-close',
@@ -96,4 +97,6 @@ export enum TestId {
   Loop = 'loop',
   SelectItem = 'select-item',
   UnselectItem = 'unselect-item',
+  FocusFirst = 'focus-first',
+  FocusLast = 'focus-last',
 }
