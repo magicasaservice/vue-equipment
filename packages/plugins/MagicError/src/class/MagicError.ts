@@ -16,7 +16,11 @@ export class MagicError extends Error {
     this.timestamp = Date.now()
     this.source = source
 
-    if (Error.captureStackTrace) {
+    // Not every browser supports it, and only Node’s types declare it
+    if (
+      'captureStackTrace' in Error &&
+      typeof Error.captureStackTrace === 'function'
+    ) {
       Error.captureStackTrace(this, MagicError)
     }
   }

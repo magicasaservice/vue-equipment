@@ -12,7 +12,7 @@ export function useToastTimeout(
   const { delay, immediate = false } = options
 
   // Private state
-  const timeoutId = ref<number | NodeJS.Timeout | null>(null)
+  const timeoutId = ref<ReturnType<typeof setTimeout> | null>(null)
   const startTime = ref<number>(0)
   const remainingTime = ref<number>(delay)
 
