@@ -14,6 +14,12 @@ describe('slugify', () => {
     expect(slugify('hello! world?')).toBe('hello-world')
   })
 
+  it('turns tabs and line breaks into separators', () => {
+    expect(slugify('hello\tworld\nagain\r\nonce more')).toBe(
+      'hello-world-again-once-more'
+    )
+  })
+
   it('trims leading and trailing whitespace', () => {
     expect(slugify('  hello world  ')).toBe('hello-world')
   })

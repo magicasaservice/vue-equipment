@@ -50,7 +50,7 @@ export function slugify(string: string, options?: SlugifyOptions): string {
   }
 
   if (_options.separator) {
-    slug = slug.replace(/ +/g, _options.separator)
+    slug = slug.replace(/\s+/g, _options.separator)
   }
 
   if (_options.lowercase) {
